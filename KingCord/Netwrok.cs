@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Runtime.Serialization.Formatters.Binary;
 using System.Text;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 using NAudio.Wave;
 namespace KingCord
@@ -32,6 +33,7 @@ namespace KingCord
         {
             try
             {
+                RawData = PacketCripto.DeCript(RawData);
                 BinaryFormatter bf = new BinaryFormatter();
                 MemoryStream stream = new MemoryStream(RawData);
                 Packet p = (Packet)bf.Deserialize(stream);
@@ -46,17 +48,45 @@ namespace KingCord
         }
         public byte[] ToByte()
         {
+            
             try
             {
                 BinaryFormatter bf = new BinaryFormatter();
                 MemoryStream stream = new MemoryStream();
                 bf.Serialize(stream, this);
-                return stream.ToArray();
+                return PacketCripto.EnCript(stream.ToArray()); 
             }
             catch
             {
                 throw new Exception("خطا در ساخت پکت");
             }
+        }
+    }
+    public static class PacketCripto
+    {
+        private static SymmetricAlgorithm Algorithm { get; set; }
+        public static void Init()
+        {
+            DES SymAlgo = DES.Create();
+            SymAlgo.KeySize = 64;
+            SymAlgo.BlockSize = 64;
+            SymAlgo.Padding = PaddingMode.ISO10126;
+            SymAlgo.Mode = CipherMode.CBC;
+
+            Rfc2898DeriveBytes keygen = new Rfc2898DeriveBytes("$#!1KingOfStars9!#$", Encoding.UTF8.GetBytes("!$#90Stars10$!"));
+            SymAlgo.Key = keygen.GetBytes(SymAlgo.KeySize / 8);
+            SymAlgo.IV = keygen.GetBytes(SymAlgo.BlockSize / 8);
+            Algorithm = SymAlgo;
+        }
+        public static byte[] EnCript(byte[] RawData)
+        {
+            ICryptoTransform cryptoTransform = Algorithm.CreateEncryptor();
+            return cryptoTransform.TransformFinalBlock(RawData, 0, RawData.Length);
+        }
+        public static byte[] DeCript(byte[] CriptedData)
+        {
+            ICryptoTransform cryptoTransform = Algorithm.CreateDecryptor();
+            return cryptoTransform.TransformFinalBlock(CriptedData, 0, CriptedData.Length);
         }
     }
     public class ReciveConfig

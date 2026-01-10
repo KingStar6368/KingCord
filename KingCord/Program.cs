@@ -14,6 +14,7 @@ namespace KingCord
         [STAThread]
         static void Main()
         {
+            PacketCripto.Init();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             if (MessageBox.Show("آیا سرور هستید؟", "", MessageBoxButtons.OKCancel) == DialogResult.OK)
