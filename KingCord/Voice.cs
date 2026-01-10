@@ -1,0 +1,89 @@
+﻿using NAudio.Wave;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace KingCord
+{
+    [Serializable]
+    public class VoiceData
+    {
+        public byte[] Buffer = new byte[0];
+        public int Offset = 0;
+        public int ByteRecorded = 0;
+        public VoiceData(byte[] buffer, int offset,int size)
+        {
+            Buffer = buffer;
+            Offset = offset;
+            ByteRecorded = size;
+        }
+    }
+    public class Voice
+    {
+        public WaveInEvent Input { get; set; }
+        public WaveOutEvent OutPut { get; set; }
+        public bool OutPutIsStoped { get; set; } = false;
+
+        public event EventHandler DataAvilable;
+        private WaveFormat waveFormat { get; set; } = new WaveFormat(44100, 16, 2);
+        private BufferedWaveProvider AudioProvider { get; set; }
+        private static readonly float[] lowPassCoefficients = { 0.25f, 0.5f, 0.25f };
+        public Voice()
+        {
+            AudioProvider = new BufferedWaveProvider(waveFormat);
+            AudioProvider.DiscardOnBufferOverflow = true;
+            Input = new WaveInEvent();
+            Input.WaveFormat = waveFormat;
+            OutPut = new WaveOutEvent();
+            Input.DataAvailable += Input_DataAvailable;
+        }
+        public void StartRec()
+        {
+            Input.StartRecording();
+        }
+
+        public void StopRec()
+        {
+            Input.StopRecording();
+        }
+
+        public void Play()
+        {
+            OutPutIsStoped = false;
+            OutPut.Init(AudioProvider);
+            OutPut.Play();
+        }
+        public void Stop()
+        {
+            OutPutIsStoped = true;
+            AudioProvider.ClearBuffer();
+            OutPut.Stop();
+        }
+        public void AddData(byte[] data)
+        {
+            if (OutPutIsStoped)
+                return;
+            AudioProvider.AddSamples(data,0,data.Length);
+        }
+        private void Input_DataAvailable(object sender, WaveInEventArgs e)
+        {
+            //ApplyIIRFilter(e.Buffer,lowPassCoefficients);
+            DataAvilable?.Invoke(new VoiceData(e.Buffer,0,e.BytesRecorded),EventArgs.Empty);
+        }
+
+        static void ApplyIIRFilter(byte[] buffer, float[] coefficients)
+        {
+            for (int i = 2; i < buffer.Length; i += 2)
+            {
+                float sample = BitConverter.ToInt16(buffer, i);
+                float filteredSample = coefficients[0] * sample + coefficients[1] * coefficients[2];
+                byte[] filteredBytes = BitConverter.GetBytes((short)filteredSample);
+                buffer[i] = filteredBytes[0];
+                buffer[i + 1] = filteredBytes[1];
+            }
+        }
+
+    }
+}
