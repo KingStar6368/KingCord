@@ -42,8 +42,8 @@ namespace KingCord
         {
             ClientSocket client = (ClientSocket)sender;
             Packet p = new Packet(client._ReciveConfig.Buffer);
-            server.SendRawData(p.ToByte(), client);
             DataRecived?.Invoke(p, EventArgs.Empty);
+            server.SendRawData(p.ToByte(), client);
         }
     }
     public class Server
@@ -102,18 +102,25 @@ namespace KingCord
             try
             {
                 ClientSocket CSocket = (ClientSocket)ar.AsyncState;
-                int ReadSize = CSocket.socket.EndReceive(ar);
-                if (ReadSize >= 4)
+                try
                 {
-                    CSocket.socket.Receive(CSocket._ReciveConfig.Buffer, 0, 4, SocketFlags.None);
-                    int DataSize = BitConverter.ToInt32(CSocket._ReciveConfig.Buffer, 0);
-                    CSocket._ReciveConfig.Buffer = new byte[DataSize];
-                    int Read = CSocket.socket.Receive(CSocket._ReciveConfig.Buffer, 0, DataSize, SocketFlags.None);
-                    while (Read < DataSize)
+                    int ReadSize = CSocket.socket.EndReceive(ar);
+                    if (ReadSize >= 4)
                     {
-                        Read += CSocket.socket.Receive(CSocket._ReciveConfig.Buffer, 0, DataSize - ReadSize, SocketFlags.None);
+                        CSocket.socket.Receive(CSocket._ReciveConfig.Buffer, 0, 4, SocketFlags.None);
+                        int DataSize = BitConverter.ToInt32(CSocket._ReciveConfig.Buffer, 0);
+                        CSocket._ReciveConfig.Buffer = new byte[DataSize];
+                        int Read = CSocket.socket.Receive(CSocket._ReciveConfig.Buffer, 0, DataSize, SocketFlags.None);
+                        while (Read < DataSize)
+                        {
+                            Read += CSocket.socket.Receive(CSocket._ReciveConfig.Buffer, 0, DataSize - ReadSize, SocketFlags.None);
+                        }
+                        DataRecived?.Invoke(CSocket, EventArgs.Empty);
                     }
-                    DataRecived?.Invoke(CSocket, EventArgs.Empty);
+                }
+                catch
+                {
+
                 }
                 CSocket.socket.BeginReceive(CSocket._ReciveConfig.Buffer, 0, 4, SocketFlags.Peek, ServerRecive, CSocket);
             }
@@ -127,7 +134,7 @@ namespace KingCord
             byte[] DataSize = BitConverter.GetBytes(RawData.Length);
             if (Clients.Count <= 0)
                 return;
-            for(int i =0; i < Clients.Count;i++)/* (ClientSocket client in Clients)*/
+            for (int i = 0; i < Clients.Count; i++)/* (ClientSocket client in Clients)*/
             {
                 if (Exept == Clients[i])
                     continue;

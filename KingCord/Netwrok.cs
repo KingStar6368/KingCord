@@ -33,13 +33,17 @@ namespace KingCord
         {
             try
             {
-                RawData = PacketCripto.DeCript(RawData);
+                //RawData = PacketCripto.DeCript(RawData);
                 BinaryFormatter bf = new BinaryFormatter();
                 MemoryStream stream = new MemoryStream(RawData);
                 Packet p = (Packet)bf.Deserialize(stream);
                 UserId = p.UserId;
                 Data = p.Data;
                 Type = p.Type;
+                if(Type == PacketType.Message)
+                {
+                    Data = Encoding.UTF8.GetString(PacketCripto.DeCript(Convert.FromBase64String((string)Data)));
+                }
             }
             catch (Exception ex)
             {
@@ -48,9 +52,13 @@ namespace KingCord
         }
         public byte[] ToByte()
         {
-            
+
             try
             {
+                if (Type == PacketType.Message)
+                {
+                    Data = Convert.ToBase64String(PacketCripto.EnCript(Encoding.UTF8.GetBytes((string)Data)));
+                }
                 BinaryFormatter bf = new BinaryFormatter();
                 MemoryStream stream = new MemoryStream();
                 bf.Serialize(stream, this);
@@ -82,9 +90,9 @@ namespace KingCord
         {
             try
             {
-            ICryptoTransform cryptoTransform = Algorithm.CreateEncryptor();
-            return cryptoTransform.TransformFinalBlock(RawData, 0, RawData.Length);
-        }
+                ICryptoTransform cryptoTransform = Algorithm.CreateEncryptor();
+                return cryptoTransform.TransformFinalBlock(RawData, 0, RawData.Length);
+            }
             catch
             {
                 return null;
@@ -94,13 +102,13 @@ namespace KingCord
         {
             try
             {
-            ICryptoTransform cryptoTransform = Algorithm.CreateDecryptor();
-            return cryptoTransform.TransformFinalBlock(CriptedData, 0, CriptedData.Length);
-        }
+                ICryptoTransform cryptoTransform = Algorithm.CreateDecryptor();
+                return cryptoTransform.TransformFinalBlock(CriptedData, 0, CriptedData.Length);
+            }
             catch (Exception ex)
             {
                 return null;
-    }
+            }
         }
     }
     public class ReciveConfig
@@ -215,18 +223,25 @@ namespace KingCord
         {
             try
             {
-                int ReadSize = _Socket.EndReceive(ar);
-                if (ReadSize >= 4)
+                try
                 {
-                    _Socket.Receive(_ReciveConfig.Buffer, 0, 4, SocketFlags.None);
-                    int DataSize = BitConverter.ToInt32(_ReciveConfig.Buffer, 0);
-                    _ReciveConfig.Buffer = new byte[DataSize];
-                    int Read = _Socket.Receive(_ReciveConfig.Buffer, 0, DataSize, SocketFlags.None);
-                    while (Read < DataSize)
+                    int ReadSize = _Socket.EndReceive(ar);
+                    if (ReadSize >= 4)
                     {
-                        Read += _Socket.Receive(_ReciveConfig.Buffer, 0, DataSize - Read, SocketFlags.None);
+                        _Socket.Receive(_ReciveConfig.Buffer, 0, 4, SocketFlags.None);
+                        int DataSize = BitConverter.ToInt32(_ReciveConfig.Buffer, 0);
+                        _ReciveConfig.Buffer = new byte[DataSize];
+                        int Read = _Socket.Receive(_ReciveConfig.Buffer, 0, DataSize, SocketFlags.None);
+                        while (Read < DataSize)
+                        {
+                            Read += _Socket.Receive(_ReciveConfig.Buffer, 0, DataSize - Read, SocketFlags.None);
+                        }
+                        RecivedData?.Invoke(_ReciveConfig.Buffer, EventArgs.Empty);
                     }
-                    RecivedData?.Invoke(_ReciveConfig.Buffer, EventArgs.Empty);
+                }
+                catch
+                {
+
                 }
                 _Socket.BeginReceive(_ReciveConfig.Buffer, 0, 4, SocketFlags.Peek, SocketRecive, null);
             }

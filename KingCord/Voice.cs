@@ -106,7 +106,7 @@ namespace KingCord
         {
             try
             {
-                //ApplyIIRFilter(e.Buffer,lowPassCoefficients);
+                ApplyIIRFilter(e.Buffer, lowPassCoefficients);
                 DataAvilable?.Invoke(new VoiceData(e.Buffer, 0, e.BytesRecorded), EventArgs.Empty);
             }
             catch
