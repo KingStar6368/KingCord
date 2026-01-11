@@ -41,9 +41,9 @@ namespace KingCord
                 Data = p.Data;
                 Type = p.Type;
             }
-            catch
+            catch (Exception ex)
             {
-                throw new Exception("پکت کامل نیست");
+                throw new InvalidDataException("پکت کامل نیست");
             }
         }
         public byte[] ToByte()
@@ -54,11 +54,11 @@ namespace KingCord
                 BinaryFormatter bf = new BinaryFormatter();
                 MemoryStream stream = new MemoryStream();
                 bf.Serialize(stream, this);
-                return PacketCripto.EnCript(stream.ToArray()); 
+                return stream.ToArray();
             }
             catch
             {
-                throw new Exception("خطا در ساخت پکت");
+                throw new InvalidDataException("خطا در ساخت پکت");
             }
         }
     }
@@ -80,13 +80,27 @@ namespace KingCord
         }
         public static byte[] EnCript(byte[] RawData)
         {
+            try
+            {
             ICryptoTransform cryptoTransform = Algorithm.CreateEncryptor();
             return cryptoTransform.TransformFinalBlock(RawData, 0, RawData.Length);
         }
+            catch
+            {
+                return null;
+            }
+        }
         public static byte[] DeCript(byte[] CriptedData)
         {
+            try
+            {
             ICryptoTransform cryptoTransform = Algorithm.CreateDecryptor();
             return cryptoTransform.TransformFinalBlock(CriptedData, 0, CriptedData.Length);
+        }
+            catch (Exception ex)
+            {
+                return null;
+    }
         }
     }
     public class ReciveConfig
@@ -163,6 +177,8 @@ namespace KingCord
         public Network(string ip, int port)
         {
             _Socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            _Socket.ReceiveTimeout = int.MaxValue;
+            _Socket.SendTimeout = int.MaxValue;
             IP = ip;
             Port = port;
         }

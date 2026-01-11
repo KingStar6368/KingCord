@@ -41,36 +41,78 @@ namespace KingCord
         }
         public void StartRec()
         {
-            Input.StartRecording();
+            try
+            {
+                Input.StartRecording();
+            }
+            catch
+            {
+
+            }
         }
 
         public void StopRec()
         {
-            Input.StopRecording();
+            try
+            {
+                Input.StopRecording();
+            }
+            catch
+            {
+
+            }
         }
 
         public void Play()
         {
-            OutPutIsStoped = false;
-            OutPut.Init(AudioProvider);
-            OutPut.Play();
+            try
+            {
+                OutPutIsStoped = false;
+                OutPut.Init(AudioProvider);
+                OutPut.Play();
+            }
+            catch
+            {
+
+            }
         }
         public void Stop()
         {
-            OutPutIsStoped = true;
-            AudioProvider.ClearBuffer();
-            OutPut.Stop();
+            try
+            {
+                OutPutIsStoped = true;
+                AudioProvider.ClearBuffer();
+                OutPut.Stop();
+            }
+            catch
+            {
+
+            }
         }
         public void AddData(byte[] data)
         {
-            if (OutPutIsStoped)
-                return;
-            AudioProvider.AddSamples(data,0,data.Length);
+            try
+            {
+                if (OutPutIsStoped)
+                    return;
+                AudioProvider.AddSamples(data, 0, data.Length);
+            }
+            catch
+            {
+
+            }
         }
         private void Input_DataAvailable(object sender, WaveInEventArgs e)
         {
-            //ApplyIIRFilter(e.Buffer,lowPassCoefficients);
-            DataAvilable?.Invoke(new VoiceData(e.Buffer,0,e.BytesRecorded),EventArgs.Empty);
+            try
+            {
+                //ApplyIIRFilter(e.Buffer,lowPassCoefficients);
+                DataAvilable?.Invoke(new VoiceData(e.Buffer, 0, e.BytesRecorded), EventArgs.Empty);
+            }
+            catch
+            {
+
+            }
         }
 
         static void ApplyIIRFilter(byte[] buffer, float[] coefficients)

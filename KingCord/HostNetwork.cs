@@ -57,6 +57,8 @@ namespace KingCord
         public Server(int port)
         {
             _Socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            _Socket.SendTimeout = int.MaxValue;
+            _Socket.ReceiveTimeout = int.MaxValue;
             Port = port;
         }
 
@@ -81,6 +83,8 @@ namespace KingCord
                 var socketclient = _Socket.EndAccept(ar);
                 var Client = new ClientSocket();
                 Client.socket = socketclient;
+                Client.socket.ReceiveTimeout = int.MaxValue;
+                Client.socket.SendTimeout = int.MaxValue;
                 Client.UserId = Guid.NewGuid().ToString();
                 Clients.Add(Client);
                 SendRawDataP2P(new Packet(PacketType.RequstId, Client.UserId).ToByte(), Client.socket);
