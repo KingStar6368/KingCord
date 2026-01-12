@@ -81,6 +81,10 @@ namespace KingCord
         {
             try
             {
+                if (PlayBack)
+                    voice.AddData(((VoiceData)sender).Buffer);
+                if (NetWrok == null)
+                    return;
                 Packet p = new Packet(PacketType.Voice, ((VoiceData)sender).Buffer);
                 NetWrok.SendData(p);
             }
@@ -158,6 +162,36 @@ namespace KingCord
                     TboxUserMessage.Text = "";
                 }
             }
+        }
+
+        private bool PlayBack { get; set; } = false;
+        private void BtnPlayBack_Click(object sender, EventArgs e)
+        {
+            if (PlayBack)
+            {
+                if (IsMicrophoneOpen)
+                    BtnMic_Click(null, null);
+                voice.Stop();
+                PlayBack = false; 
+                BtnPlayBack.BackColor = Color.Red;
+            }
+            else
+            {
+                if (!IsMicrophoneOpen)
+                    BtnMic_Click(null, null);
+                voice.Play();
+                PlayBack = true; 
+                BtnPlayBack.BackColor = Color.Green;
+            }
+        }
+        private void TBarVolme_ValueChanged(object sender, EventArgs e)
+        {
+            voice.OutPutVolume(TBarVolume.Value);
+        }
+
+        private void TBarVoice_ValueChanged(object sender, EventArgs e)
+        {
+            voice.InputVolume(TBarVoice.Value);
         }
     }
 }

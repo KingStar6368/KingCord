@@ -83,6 +83,11 @@ namespace KingCord
                 //throw new InvalidDataException("خطا در ساخت پکت");
             }
         }
+        public void LightMode()
+        {
+            UserName = string.Empty;
+            UserId = string.Empty;
+        }
     }
     public static class PacketCripto
     {
@@ -168,6 +173,8 @@ namespace KingCord
         }
         public void SendData(Packet p)
         {
+            if (p.Type == PacketType.Voice)
+                p.LightMode();
             network.SendRawData(p.ToByte());
         }
         #endregion
