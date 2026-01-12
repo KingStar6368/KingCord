@@ -34,6 +34,9 @@ namespace KingCord
                 NetWrok.ClientDisconnect += Network_ClientDisconnect;
                 NetWrok.Host();
                 voice.Play();
+
+                BtnHost.Enabled = false;
+                BtnDisconnect.Enabled = true;
             }
             catch(Exception ex)
             {
@@ -94,7 +97,9 @@ namespace KingCord
         }
         private void BtnDisconnect_Click(object sender, EventArgs e)
         {
-            NetWrok.ShutDown();  
+            NetWrok.ShutDown();
+            BtnHost.Enabled = true;
+            BtnDisconnect.Enabled = false;
         }
 
         private void BtnFile_Click(object sender, EventArgs e)
