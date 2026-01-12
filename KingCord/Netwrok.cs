@@ -16,6 +16,7 @@ namespace KingCord
     {
         None,
         RequstId,
+        Meet,
         Message,
         Voice,
         File,
@@ -131,16 +132,18 @@ namespace KingCord
         public event EventHandler Connected;
         public event EventHandler Disconnected;
         public event EventHandler DataRecived;
+        public event EventHandler ClientConnected;
         public event EventHandler ClientDisconnect;
-        public string UserName { get; set; }
+        private string UserName { get; set; }
         private string UserId { get; set; }
-        public NetWrok(string Ip, string Port, bool server = false)
+        public NetWrok(string Ip, string Port,string UserName, bool server = false)
         {
             if (!IPAddress.TryParse(Ip, out _) && !server)
                 throw new InvalidDataException("آدرس درست نیست");
             if (!int.TryParse(Port, out _))
                 throw new InvalidDataException("لطفا عدد وارد کنید");
             network = new SocketNetWork(Ip, int.Parse(Port));
+            network.UserName = UserName;
             network.Connected += Network_Connected;
             network.Disconnected += Network_Disconnected;
             network.DataRecived += Network_DataRecived;
@@ -206,6 +209,14 @@ namespace KingCord
                     if (network.Clients[i] == client)
                         network.Clients[i].UserName = p.Data.ToString();
             }
+            else if(p.Type == PacketType.Meet)
+            {
+                ClientConnected?.Invoke(p.Data, EventArgs.Empty);
+                for (int i = 0; i < network.Clients.Count; i++)
+                    if (network.Clients[i] == client)
+                        network.Clients[i].UserName = p.Data.ToString();
+                return;
+            }
             network.SendRawData(client._Buffer, client);
             DataRecived.Invoke(p, EventArgs.Empty);
         }
@@ -233,7 +244,10 @@ namespace KingCord
         public event EventHandler Connected;
         public event EventHandler Disconnected;
         public event EventHandler DataRecived;
+        public event EventHandler ClientConnected;
         public event EventHandler ClientDisconnected;
+
+        public string UserName { get; set; }
 
         public List<Client> Clients { get; set; } = new List<Client>();
         public bool IsServer = false;
@@ -358,6 +372,7 @@ namespace KingCord
                 _Socket.EndConnect(ar);
                 Connected?.Invoke(null, EventArgs.Empty);
                 _Socket.BeginReceive(_Buffer, 0, 4, SocketFlags.Peek, new AsyncCallback(SocketRecive), null);
+                SendRawData(new Packet(PacketType.Meet, UserName).ToByte());
             }
             catch
             {

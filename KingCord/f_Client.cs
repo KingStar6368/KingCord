@@ -16,17 +16,25 @@ namespace KingCord
     {
         private NetWrok NetWrok;
         private Voice voice = new Voice();
+        private string UserName { get; set; }
         public f_Client()
         {
             InitializeComponent();
             CheckForIllegalCrossThreadCalls = false;
             voice.DataAvilable += Voice_DataAvilable;
         }
+        public f_Client(string UserName)
+        {
+            InitializeComponent();
+            CheckForIllegalCrossThreadCalls = false;
+            voice.DataAvilable += Voice_DataAvilable;
+            this.UserName = UserName;
+        }
         private void BtnConnect_Click(object sender, EventArgs e)
         {
             try
             {
-                NetWrok = new NetWrok(TboxIpAddress.Text, TboxPort.Text);
+                NetWrok = new NetWrok(TboxIpAddress.Text, TboxPort.Text,UserName);
                 NetWrok.Connected += Network_Connected;
                 NetWrok.Disconnected += Network_Disconnected;
                 NetWrok.DataRecived += NetWrok_DataRecived;

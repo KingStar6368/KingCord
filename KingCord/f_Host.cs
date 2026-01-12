@@ -26,10 +26,11 @@ namespace KingCord
         {
             try
             {
-                NetWrok = new NetWrok(TboxIpAddress.Text, TboxPort.Text,true);
+                NetWrok = new NetWrok(TboxIpAddress.Text, TboxPort.Text,"Server",true);
                 NetWrok.Connected += Network_Disconnected;
                 NetWrok.Disconnected += Network_Disconnected;
                 NetWrok.DataRecived += Network_RecivedData;
+                NetWrok.ClientConnected += NetWrok_ClientConnected;
                 NetWrok.ClientDisconnect += Network_ClientDisconnect;
                 NetWrok.Host();
                 voice.Play();
@@ -40,9 +41,23 @@ namespace KingCord
             }
         }
 
+        private void NetWrok_ClientConnected(object sender, EventArgs e)
+        {
+            string User = (string)sender;
+            string message = $"{User} Connected";
+            TboxMessage.Text += $"{User} Connected {Environment.NewLine}";
+            NetWrok.SendData(new Packet(PacketType.Message, message));
+        }
+
         private void Network_ClientDisconnect(object sender, EventArgs e)
         {
-            MessageBox.Show("User Left");
+            Client client = (Client)sender;
+            if (client != null)
+            {
+                string message = $"{client.UserName} Disconnected ";
+                TboxMessage.Text += $"{client.UserName} Disconnected {Environment.NewLine}";
+                NetWrok.SendData(new Packet(PacketType.Message, message));
+            }
         }
 
         private void Network_Disconnected(object sender, EventArgs e)

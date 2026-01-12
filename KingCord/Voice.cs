@@ -113,7 +113,7 @@ namespace KingCord
         {
             try
             {
-                Thread.Sleep(200);
+                Thread.Sleep(50);
                 ApplyIIRFilter(e.Buffer, lowPassCoefficients);
                 DataAvilable?.Invoke(new VoiceData(e.Buffer, 0, e.BytesRecorded), EventArgs.Empty);
             }

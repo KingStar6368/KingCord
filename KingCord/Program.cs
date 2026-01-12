@@ -17,10 +17,16 @@ namespace KingCord
             PacketCripto.Init();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            if (MessageBox.Show("آیا سرور هستید؟", "", MessageBoxButtons.OKCancel) == DialogResult.OK)
-                Application.Run(new f_Host());
+            TextInput UserForm = new TextInput();
+            if (MessageBox.Show("آیا سرور هستید؟", "", MessageBoxButtons.OKCancel) != DialogResult.OK)
+            {
+                if (UserForm.ShowDialog() == DialogResult.OK)
+                {
+                    Application.Run(new f_Client(UserForm.Value));
+                }
+            }
             else
-                Application.Run(new f_Client());
+                Application.Run(new f_Host());
         }
     }
 }
