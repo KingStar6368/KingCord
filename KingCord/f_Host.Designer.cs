@@ -40,6 +40,13 @@
             this.lable = new System.Windows.Forms.Label();
             this.TboxPort = new System.Windows.Forms.TextBox();
             this.TboxIpAddress = new System.Windows.Forms.TextBox();
+            this.label2 = new System.Windows.Forms.Label();
+            this.label1 = new System.Windows.Forms.Label();
+            this.BtnPlayBack = new System.Windows.Forms.Button();
+            this.TBarVoice = new System.Windows.Forms.TrackBar();
+            this.TBarVolume = new System.Windows.Forms.TrackBar();
+            ((System.ComponentModel.ISupportInitialize)(this.TBarVoice)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.TBarVolume)).BeginInit();
             this.SuspendLayout();
             // 
             // BtnDef
@@ -162,12 +169,67 @@
             this.TboxIpAddress.Size = new System.Drawing.Size(148, 20);
             this.TboxIpAddress.TabIndex = 9;
             // 
-            // Host
+            // label2
+            // 
+            this.label2.AutoSize = true;
+            this.label2.ForeColor = System.Drawing.Color.White;
+            this.label2.Location = new System.Drawing.Point(413, 227);
+            this.label2.Name = "label2";
+            this.label2.Size = new System.Drawing.Size(34, 13);
+            this.label2.TabIndex = 23;
+            this.label2.Text = "Voice";
+            // 
+            // label1
+            // 
+            this.label1.AutoSize = true;
+            this.label1.ForeColor = System.Drawing.Color.White;
+            this.label1.Location = new System.Drawing.Point(413, 175);
+            this.label1.Name = "label1";
+            this.label1.Size = new System.Drawing.Size(42, 13);
+            this.label1.TabIndex = 24;
+            this.label1.Text = "Volume";
+            // 
+            // BtnPlayBack
+            // 
+            this.BtnPlayBack.BackColor = System.Drawing.Color.Red;
+            this.BtnPlayBack.Location = new System.Drawing.Point(395, 149);
+            this.BtnPlayBack.Name = "BtnPlayBack";
+            this.BtnPlayBack.Size = new System.Drawing.Size(75, 23);
+            this.BtnPlayBack.TabIndex = 22;
+            this.BtnPlayBack.Text = "PlayBack";
+            this.BtnPlayBack.UseVisualStyleBackColor = false;
+            this.BtnPlayBack.Click += new System.EventHandler(this.BtnPlayBack_Click);
+            // 
+            // TBarVoice
+            // 
+            this.TBarVoice.Location = new System.Drawing.Point(395, 243);
+            this.TBarVoice.Maximum = 20;
+            this.TBarVoice.Name = "TBarVoice";
+            this.TBarVoice.Size = new System.Drawing.Size(78, 45);
+            this.TBarVoice.TabIndex = 20;
+            this.TBarVoice.Value = 10;
+            this.TBarVoice.ValueChanged += new System.EventHandler(this.TBarVoice_ValueChanged);
+            // 
+            // TBarVolume
+            // 
+            this.TBarVolume.Location = new System.Drawing.Point(392, 195);
+            this.TBarVolume.Name = "TBarVolume";
+            this.TBarVolume.Size = new System.Drawing.Size(78, 45);
+            this.TBarVolume.TabIndex = 21;
+            this.TBarVolume.Value = 10;
+            this.TBarVolume.ValueChanged += new System.EventHandler(this.TBarVolume_ValueChanged);
+            // 
+            // f_Host
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.BackColor = System.Drawing.Color.Black;
             this.ClientSize = new System.Drawing.Size(484, 450);
+            this.Controls.Add(this.label2);
+            this.Controls.Add(this.label1);
+            this.Controls.Add(this.BtnPlayBack);
+            this.Controls.Add(this.TBarVoice);
+            this.Controls.Add(this.TBarVolume);
             this.Controls.Add(this.BtnDef);
             this.Controls.Add(this.BtnMic);
             this.Controls.Add(this.BtnFile);
@@ -180,8 +242,10 @@
             this.Controls.Add(this.lable);
             this.Controls.Add(this.TboxPort);
             this.Controls.Add(this.TboxIpAddress);
-            this.Name = "Host";
+            this.Name = "f_Host";
             this.Text = "Host";
+            ((System.ComponentModel.ISupportInitialize)(this.TBarVoice)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.TBarVolume)).EndInit();
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -201,5 +265,10 @@
         private System.Windows.Forms.Label lable;
         private System.Windows.Forms.TextBox TboxPort;
         private System.Windows.Forms.TextBox TboxIpAddress;
+        private System.Windows.Forms.Label label2;
+        private System.Windows.Forms.Label label1;
+        private System.Windows.Forms.Button BtnPlayBack;
+        private System.Windows.Forms.TrackBar TBarVoice;
+        private System.Windows.Forms.TrackBar TBarVolume;
     }
 }

@@ -180,7 +180,7 @@
             // 
             // TBarVoice
             // 
-            this.TBarVoice.Location = new System.Drawing.Point(395, 253);
+            this.TBarVoice.Location = new System.Drawing.Point(398, 250);
             this.TBarVoice.Maximum = 20;
             this.TBarVoice.Name = "TBarVoice";
             this.TBarVoice.Size = new System.Drawing.Size(78, 45);
