@@ -18,9 +18,9 @@ namespace KingCord
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             if (MessageBox.Show("آیا سرور هستید؟", "", MessageBoxButtons.OKCancel) == DialogResult.OK)
-                Application.Run(new Host());
+                Application.Run(new f_Host());
             else
-                Application.Run(new Client());
+                Application.Run(new f_Client());
         }
     }
 }

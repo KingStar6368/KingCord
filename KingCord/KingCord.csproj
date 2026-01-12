@@ -67,19 +67,18 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="Client.cs">
+    <Compile Include="f_Client.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Client.Designer.cs">
-      <DependentUpon>Client.cs</DependentUpon>
+    <Compile Include="f_Client.Designer.cs">
+      <DependentUpon>f_Client.cs</DependentUpon>
     </Compile>
-    <Compile Include="Host.cs">
+    <Compile Include="f_Host.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Host.Designer.cs">
-      <DependentUpon>Host.cs</DependentUpon>
+    <Compile Include="f_Host.Designer.cs">
+      <DependentUpon>f_Host.cs</DependentUpon>
     </Compile>
-    <Compile Include="HostNetwork.cs" />
     <Compile Include="Netwrok.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
@@ -90,11 +89,11 @@
       <DependentUpon>Users.cs</DependentUpon>
     </Compile>
     <Compile Include="Voice.cs" />
-    <EmbeddedResource Include="Client.resx">
-      <DependentUpon>Client.cs</DependentUpon>
+    <EmbeddedResource Include="f_Client.resx">
+      <DependentUpon>f_Client.cs</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Include="Host.resx">
-      <DependentUpon>Host.cs</DependentUpon>
+    <EmbeddedResource Include="f_Host.resx">
+      <DependentUpon>f_Host.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="Properties\Resources.resx">
       <Generator>ResXFileCodeGenerator</Generator>

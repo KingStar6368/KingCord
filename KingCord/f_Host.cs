@@ -11,13 +11,14 @@ using static KingCord.Packet;
 
 namespace KingCord
 {
-    public partial class Host : Form
+    public partial class f_Host : Form
     {
-        private HostNetwork server { get; set; }
+        private NetWrok NetWrok;
         private Voice voice { get; set; } = new Voice();
-        public Host()
+        public f_Host()
         {
             InitializeComponent();
+            CheckForIllegalCrossThreadCalls = false;
             voice.DataAvilable += Voice_DataAvilable;
         }
 
@@ -25,27 +26,28 @@ namespace KingCord
         {
             try
             {
-                if (!int.TryParse(TboxPort.Text, out _))
-                    throw new Exception("لطفا عدد وارد کنید");
-                server = new HostNetwork(int.Parse(TboxPort.Text));
-                server.DataRecived += Network_RecivedData;
-                BtnHost.Enabled = false;
-                BtnDisconnect.Enabled = true;
+                NetWrok = new NetWrok(TboxIpAddress.Text, TboxPort.Text,true);
+                NetWrok.Connected += Network_Disconnected;
+                NetWrok.Disconnected += Network_Disconnected;
+                NetWrok.DataRecived += Network_RecivedData;
+                NetWrok.ClientDisconnect += Network_ClientDisconnect;
+                NetWrok.Host();
                 voice.Play();
-                server.Start();
             }
-            catch (Exception ex)
+            catch(Exception ex)
             {
                 MessageBox.Show(ex.Message);
             }
         }
 
+        private void Network_ClientDisconnect(object sender, EventArgs e)
+        {
+            MessageBox.Show("User Left");
+        }
+
         private void Network_Disconnected(object sender, EventArgs e)
         {
-            voice.Stop();
-            BtnHost.Enabled = true;
-            BtnDisconnect.Enabled = false;
-            MessageBox.Show("اتصال قطع شد");
+            MessageBox.Show("Disconnected");
         }
 
         private void Network_RecivedData(object sender, EventArgs e)
@@ -54,19 +56,12 @@ namespace KingCord
             switch (p.Type)
             {
                 case PacketType.Voice:
-                    voice.AddData(((VoiceData)p.Data).Buffer);
+                    voice.AddData((byte[])p.Data);
                     break;
                 case PacketType.Message:
-                    if (InvokeRequired)
-                        Invoke(new Action(() =>
-                        {
-                            TboxMessage.Text += $"{p.UserId} : {(string)p.Data} {Environment.NewLine}";
-                        }));
-                    else
-                        TboxMessage.Text += $"{p.UserId} : {(string)p.Data} {Environment.NewLine}";
+                    TboxMessage.Text += $"{p.UserName} : {p.Data} {Environment.NewLine}";
                     break;
                 case PacketType.File:
-                    //todo download file
                     break;
             }
         }
@@ -74,8 +69,8 @@ namespace KingCord
         {
             try
             {
-                Packet p = new Packet(PacketType.Voice, (VoiceData)sender);
-                server.SendData(p);
+                Packet p = new Packet(PacketType.Voice, ((VoiceData)sender).Buffer);
+                NetWrok.SendData(p);
             }
             catch
             {
@@ -84,21 +79,7 @@ namespace KingCord
         }
         private void BtnDisconnect_Click(object sender, EventArgs e)
         {
-            if (InvokeRequired)
-                Invoke(new Action(() =>
-                {
-                    voice.Stop();
-                    BtnHost.Enabled = true;
-                    BtnDisconnect.Enabled = false;
-                    server.Stop();
-                }));
-            else
-            {
-                voice.Stop();
-                BtnHost.Enabled = true;
-                BtnDisconnect.Enabled = false;
-                server.Stop();
-            }
+            NetWrok.ShutDown();  
         }
 
         private void BtnFile_Click(object sender, EventArgs e)
@@ -138,9 +119,33 @@ namespace KingCord
 
         private void BtnSend_Click(object sender, EventArgs e)
         {
-            Packet p = new Packet(PacketType.Message, TboxUserMessage.Text);
-            server.SendData(p);
-            TboxMessage.Text += $"You : {TboxUserMessage.Text} {Environment.NewLine}";
+            try
+            {
+                NetWrok.SendData(new Packet(PacketType.Message, TboxUserMessage.Text));
+                TboxMessage.Text += $"You : {TboxUserMessage.Text} {Environment.NewLine}";
+                TboxUserMessage.Text = "";
+            }
+            catch
+            {
+                TboxUserMessage.Text = "";
+            }
+        }
+
+        private void TboxUserMessage_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                try
+                {
+                    NetWrok.SendData(new Packet(PacketType.Message, TboxUserMessage.Text));
+                    TboxMessage.Text += $"You : {TboxUserMessage.Text} {Environment.NewLine}";
+                    TboxUserMessage.Text = "";
+                }
+                catch
+                {
+                    TboxUserMessage.Text = "";
+                }
+            }
         }
     }
 }

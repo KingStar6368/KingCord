@@ -2,18 +2,25 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace KingCord
 {
+    public class Voipe
+    {
+
+    }
     [Serializable]
     public class VoiceData
     {
         public byte[] Buffer = new byte[0];
         public int Offset = 0;
         public int ByteRecorded = 0;
-        public VoiceData(byte[] buffer, int offset,int size)
+        public VoiceData(byte[] buffer, int offset, int size)
         {
             Buffer = buffer;
             Offset = offset;
@@ -106,6 +113,7 @@ namespace KingCord
         {
             try
             {
+                Thread.Sleep(200);
                 ApplyIIRFilter(e.Buffer, lowPassCoefficients);
                 DataAvilable?.Invoke(new VoiceData(e.Buffer, 0, e.BytesRecorded), EventArgs.Empty);
             }

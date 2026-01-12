@@ -1,6 +1,6 @@
 ﻿namespace KingCord
 {
-    partial class Host
+    partial class f_Host
     {
         /// <summary>
         /// Required designer variable.
@@ -92,6 +92,7 @@
             this.TboxUserMessage.Name = "TboxUserMessage";
             this.TboxUserMessage.Size = new System.Drawing.Size(374, 20);
             this.TboxUserMessage.TabIndex = 15;
+            this.TboxUserMessage.KeyDown += new System.Windows.Forms.KeyEventHandler(this.TboxUserMessage_KeyDown);
             // 
             // TboxMessage
             // 

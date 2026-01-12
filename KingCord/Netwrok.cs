@@ -9,19 +9,22 @@ using System.Text;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using NAudio.Wave;
+using System.Threading;
 namespace KingCord
 {
     public enum PacketType
     {
+        None,
         RequstId,
-        Voice,
         Message,
+        Voice,
         File,
     }
     [Serializable]
     public class Packet
     {
         public string UserId { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
         public object Data { get; set; }
         public PacketType Type { get; set; }
         public Packet(PacketType type, object data)
@@ -40,14 +43,22 @@ namespace KingCord
                 UserId = p.UserId;
                 Data = p.Data;
                 Type = p.Type;
-                if(Type == PacketType.Message)
+                try
                 {
-                    Data = Encoding.UTF8.GetString(PacketCripto.DeCript(Convert.FromBase64String((string)Data)));
+                    if (Type == PacketType.Message)
+                    {
+                        Data = Encoding.UTF8.GetString(PacketCripto.DeCript(Convert.FromBase64String((string)Data)));
+                    }
+                }
+                catch
+                {
+                    Data = Data;
                 }
             }
             catch (Exception ex)
             {
-                throw new InvalidDataException("پکت کامل نیست");
+                Type = PacketType.None;
+                //throw new InvalidDataException("پکت کامل نیست");
             }
         }
         public byte[] ToByte()
@@ -66,7 +77,9 @@ namespace KingCord
             }
             catch
             {
-                throw new InvalidDataException("خطا در ساخت پکت");
+                Console.WriteLine("ErrorNetwrok Packet");
+                return new byte[1];
+                //throw new InvalidDataException("خطا در ساخت پکت");
             }
         }
     }
@@ -111,114 +124,246 @@ namespace KingCord
             }
         }
     }
-    public class ReciveConfig
+    public class NetWrok
     {
-        public byte[] Buffer { get; set; } = new byte[1024];
-        public int Offset { get; set; } = 0;
-    }
+        public SocketNetWork network;
 
-    public class ClinetNetwork
-    {
-        public string UserId { get; set; }
-        public Network Network { get; set; }
-        public event EventHandler RecivedData;
-        public ClinetNetwork(string Ip, int Port)
+        public event EventHandler Connected;
+        public event EventHandler Disconnected;
+        public event EventHandler DataRecived;
+        public event EventHandler ClientDisconnect;
+        public string UserName { get; set; }
+        private string UserId { get; set; }
+        public NetWrok(string Ip, string Port, bool server = false)
         {
-            Network = new Network(Ip, Port);
-            Network.RecivedData += Network_RecivedData;
+            if (!IPAddress.TryParse(Ip, out _) && !server)
+                throw new InvalidDataException("آدرس درست نیست");
+            if (!int.TryParse(Port, out _))
+                throw new InvalidDataException("لطفا عدد وارد کنید");
+            network = new SocketNetWork(Ip, int.Parse(Port));
+            network.Connected += Network_Connected;
+            network.Disconnected += Network_Disconnected;
+            network.DataRecived += Network_DataRecived;
+            network.ClientDisconnected += Network_ClientDisconnected;
         }
-
-        private void Network_RecivedData(object sender, EventArgs e)
+        #region NetworkFuntions
+        public void Host()
         {
-            try
-            {
-                Packet p = new Packet((byte[])sender);
-                if (p.Type == PacketType.RequstId)
-                {
-                    UserId = (string)p.Data;
-                    return;
-                }
-                RecivedData?.Invoke(p, EventArgs.Empty);
-            }
-            catch
-            {
-
-            }
+            network.Host();
         }
-
+        public void ShutDown()
+        {
+            network.ShutDown();
+        }
         public void Connect()
         {
-            Network.Connect();
+            network.Connect();
         }
         public void Disconnect()
         {
-            Network.Disconnect();
+            network.Disconnect();
         }
         public void SendData(Packet p)
         {
-            p.UserId = UserId;
-            Network.SendData(p.ToByte());
+            network.SendRawData(p.ToByte());
         }
-    }
-    public class Network
-    {
-        public bool IsConnected
-        {
-            get
-            {
-                if (_Socket != null)
-                    return _Socket.Connected;
-                return false;
-            }
-        }
-
-        #region Events
-        public event EventHandler Connected;
-        public event EventHandler Disconnected;
-        public event EventHandler RecivedData;
         #endregion
-
-        private Socket _Socket { get; set; }
-        private ReciveConfig _ReciveConfig { get; set; } = new ReciveConfig();
-        private string IP { get; set; }
-        private int Port { get; set; }
-        public Network(string ip, int port)
+        #region NetworkEvents
+        private void Network_Connected(object sender, EventArgs e)
         {
-            _Socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-            _Socket.ReceiveTimeout = int.MaxValue;
-            _Socket.SendTimeout = int.MaxValue;
-            IP = ip;
-            Port = port;
+            Connected?.Invoke(null, EventArgs.Empty);
         }
-        public void Connect()
+        private void Network_Disconnected(object sender, EventArgs e)
         {
-            _Socket.BeginConnect(IP, Port, SocketConnect, null);
+            Disconnected?.Invoke(null, EventArgs.Empty);
         }
-        public void Disconnect()
-        {
-            Disconnected?.Invoke(this, EventArgs.Empty);
-            _Socket.Close(1000);
-        }
-        private void SocketConnect(IAsyncResult ar)
-        {
-            _Socket.EndConnect(ar);
-            Connected?.Invoke(this, EventArgs.Empty);
-            _Socket.BeginReceive(_ReciveConfig.Buffer, 0, 4, SocketFlags.Peek, SocketRecive, null);
-        }
-        public void SendData(byte[] RawData)
+        private void Network_DataRecived(object sender, EventArgs e)
         {
             try
             {
-                byte[] DataSize = BitConverter.GetBytes(RawData.Length);
-                _Socket.Send(DataSize);
-                _Socket.Send(RawData);
+                if (network.IsServer)
+                    ServerHandlePacket((Client)sender);
+                else
+                    ClientHandlePacket(new Packet((byte[])sender));
             }
             catch
             {
 
             }
         }
+        private void Network_ClientDisconnected(object sender, EventArgs e)
+        {
+            ClientDisconnect?.Invoke(sender, EventArgs.Empty);
+        }
+        private void ServerHandlePacket(Client client)
+        {
+            Packet p = new Packet(client._Buffer);
+            p.UserId = UserId;
+            p.UserName = UserName;
+            if (p.Type == PacketType.RequstId)
+            {
+                for (int i = 0; i < network.Clients.Count; i++)
+                    if (network.Clients[i] == client)
+                        network.Clients[i].UserName = p.Data.ToString();
+            }
+            network.SendRawData(client._Buffer, client);
+            DataRecived.Invoke(p, EventArgs.Empty);
+        }
+        #endregion
+        private void ClientHandlePacket(Packet p)
+        {
+            if (p.Type == PacketType.RequstId)
+            {
+                UserId = p.Data.ToString();
+                return;
+            }
+            DataRecived?.Invoke(p, EventArgs.Empty);
+        }
+    }
+    public class Client
+    {
+        public string UserId { get; set; }
+        public string UserName { get; set; }
+        public byte[] _Buffer { get; set; } = new byte[1024];
+        public Socket _Socket { get; set; }
+        public StreamWriter StreamWriter;
+    }
+    public class SocketNetWork
+    {
+        public event EventHandler Connected;
+        public event EventHandler Disconnected;
+        public event EventHandler DataRecived;
+        public event EventHandler ClientDisconnected;
 
+        public List<Client> Clients { get; set; } = new List<Client>();
+        public bool IsServer = false;
+
+        private Socket _Socket;
+        private byte[] _Buffer { get; set; } = new byte[1024];
+        private string Ip { get; set; }
+        private int Port { get; set; }
+        public SocketNetWork(string ip, int port)
+        {
+            _Socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            Ip = ip;
+            Port = port;
+            _Socket.SendTimeout = int.MaxValue;
+            _Socket.ReceiveTimeout = int.MaxValue;
+        }
+        #region ServerSide
+        public void Host()
+        {
+            IsServer = true;
+            _Socket.Bind(new IPEndPoint(IPAddress.Any, Port));
+            _Socket.Listen(10);
+            _Socket.BeginAccept(new AsyncCallback(HostAccept), null);
+        }
+        public void ShutDown()
+        {
+            try
+            {
+                Clients.Clear();
+                _Socket.Shutdown(SocketShutdown.Both);
+                _Socket.Close();
+            }
+            catch
+            {
+                _Socket.Close();
+            }
+        }
+        private void HostAccept(IAsyncResult ar)
+        {
+            var CSocket = _Socket.EndAccept(ar);
+            var Client = new Client()
+            {
+                _Socket = CSocket,
+                UserId = GenerateId(),
+            };
+            CSocket.ReceiveTimeout = int.MaxValue;
+            CSocket.SendTimeout = int.MaxValue;
+            Clients.Add(Client);
+            CSocket.BeginReceive(Client._Buffer, 0, 4, SocketFlags.Peek, new AsyncCallback(ServerRecive), Client);
+            SendRawDataP2P(new Packet(PacketType.RequstId, Client.UserId).ToByte(), CSocket);
+            _Socket.BeginAccept(new AsyncCallback(HostAccept), null);
+        }
+        private string GenerateId()
+        {
+        NewID:
+            string Id = Guid.NewGuid().ToString();
+            for (int i = 0; i < Clients.Count; i++)
+            {
+                if (Clients[i].UserId == Id)
+                    goto NewID;
+            }
+            return Id;
+        }
+        private void ServerRecive(IAsyncResult ar)
+        {
+            Client client = (Client)ar.AsyncState;
+            try
+            {
+                int readSize = client._Socket.EndReceive(ar);
+                if (readSize >= 4)
+                {
+                    //new Thread(() =>
+                    //{
+                        try
+                        {
+                            client._Socket.Receive(client._Buffer, 4, SocketFlags.None);
+                            int DataSize = BitConverter.ToInt32(client._Buffer, 0);
+                            client._Buffer = new byte[DataSize];
+                            int Read = client._Socket.Receive(client._Buffer, 0, DataSize, SocketFlags.None);
+                            while (Read < DataSize)
+                            {
+                                Read += client._Socket.Receive(client._Buffer, Read, DataSize - Read, SocketFlags.None);
+                            }
+                            DataRecived?.Invoke(client, EventArgs.Empty);
+                        }
+                        catch
+                        {
+
+                        }
+                    //}).Start();
+                }
+                client._Socket.BeginReceive(client._Buffer, 0, 4, SocketFlags.Peek, new AsyncCallback(ServerRecive), client);
+            }
+            catch
+            {
+                ClientDisconnected?.Invoke(client, EventArgs.Empty);
+            }
+        }
+        #endregion
+        #region ClientSide
+        public void Connect()
+        {
+            IsServer = false;
+            _Socket.BeginConnect(Ip, Port, new AsyncCallback(SocketConnecting), null);
+        }
+        public void Disconnect()
+        {
+            try
+            {
+                _Socket.Shutdown(SocketShutdown.Both);
+                _Socket.Close();
+            }
+            catch
+            {
+                _Socket.Close();
+            }
+        }
+        private void SocketConnecting(IAsyncResult ar)
+        {
+            try
+            {
+                _Socket.EndConnect(ar);
+                Connected?.Invoke(null, EventArgs.Empty);
+                _Socket.BeginReceive(_Buffer, 0, 4, SocketFlags.Peek, new AsyncCallback(SocketRecive), null);
+            }
+            catch
+            {
+                Disconnected?.Invoke(null, EventArgs.Empty);
+            }
+        }
         private void SocketRecive(IAsyncResult ar)
         {
             try
@@ -228,28 +373,58 @@ namespace KingCord
                     int ReadSize = _Socket.EndReceive(ar);
                     if (ReadSize >= 4)
                     {
-                        _Socket.Receive(_ReciveConfig.Buffer, 0, 4, SocketFlags.None);
-                        int DataSize = BitConverter.ToInt32(_ReciveConfig.Buffer, 0);
-                        _ReciveConfig.Buffer = new byte[DataSize];
-                        int Read = _Socket.Receive(_ReciveConfig.Buffer, 0, DataSize, SocketFlags.None);
+                        _Socket.Receive(_Buffer, 4, SocketFlags.None);
+                        int DataSize = BitConverter.ToInt32(_Buffer, 0);
+                        _Buffer = new byte[DataSize];
+                        int Read = _Socket.Receive(_Buffer, 0, DataSize, SocketFlags.None);
                         while (Read < DataSize)
                         {
-                            Read += _Socket.Receive(_ReciveConfig.Buffer, 0, DataSize - Read, SocketFlags.None);
+                            Read += _Socket.Receive(_Buffer, Read, DataSize - Read, SocketFlags.None);
                         }
-                        RecivedData?.Invoke(_ReciveConfig.Buffer, EventArgs.Empty);
+                        DataRecived?.Invoke(_Buffer, EventArgs.Empty);
                     }
                 }
                 catch
                 {
 
                 }
-                _Socket.BeginReceive(_ReciveConfig.Buffer, 0, 4, SocketFlags.Peek, SocketRecive, null);
+                _Socket.BeginReceive(_Buffer, 0, 4, SocketFlags.Peek, new AsyncCallback(SocketRecive), null);
             }
             catch
             {
-
+                Disconnected?.Invoke(null, null);
+            }
+        }
+        #endregion
+        public void SendRawDataP2P(byte[] RawData, Socket socket)
+        {
+            socket.Send(BitConverter.GetBytes(RawData.Length));
+            socket.Send(RawData);
+        }
+        public void SendRawData(byte[] RawData, Client expet = null)
+        {
+            if (IsServer)
+            {
+                for (int i = 0; i < Clients.Count; i++)
+                {
+                    try
+                    {
+                        if (expet == Clients[i])
+                            continue;
+                        Clients[i]._Socket.Send(BitConverter.GetBytes(RawData.Length));
+                        Clients[i]._Socket.Send(RawData);
+                    }
+                    catch
+                    {
+                        //        ClientDisconnected?.Invoke(Clients[i], EventArgs.Empty);
+                    }
+                }
+            }
+            else
+            {
+                _Socket.Send(BitConverter.GetBytes(RawData.Length));
+                _Socket.Send(RawData);
             }
         }
     }
-
 }
