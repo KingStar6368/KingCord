@@ -142,7 +142,7 @@ namespace KingCord
         public event EventHandler ClientDisconnect;
         private string UserName { get; set; }
         private string UserId { get; set; }
-        public NetWrok(string Ip, string Port,string UserName, bool server = false)
+        public NetWrok(string Ip, string Port, string UserName, bool server = false)
         {
             if (!IPAddress.TryParse(Ip, out _) && !server)
                 throw new InvalidDataException("آدرس درست نیست");
@@ -217,7 +217,7 @@ namespace KingCord
                     if (network.Clients[i] == client)
                         network.Clients[i].UserName = p.Data.ToString();
             }
-            else if(p.Type == PacketType.Meet)
+            else if (p.Type == PacketType.Meet)
             {
                 ClientConnected?.Invoke(p.Data, EventArgs.Empty);
                 for (int i = 0; i < network.Clients.Count; i++)
@@ -276,6 +276,7 @@ namespace KingCord
         public void Host()
         {
             IsServer = true;
+            ClientDisconnected += SocketNetWork_ClientDisconnected;
             _Socket.Bind(new IPEndPoint(IPAddress.Any, Port));
             _Socket.Listen(10);
             _Socket.BeginAccept(new AsyncCallback(HostAccept), null);
@@ -327,25 +328,22 @@ namespace KingCord
                 int readSize = client._Socket.EndReceive(ar);
                 if (readSize >= 4)
                 {
-                    //new Thread(() =>
-                    //{
-                        try
+                    try
+                    {
+                        client._Socket.Receive(client._Buffer, 4, SocketFlags.None);
+                        int DataSize = BitConverter.ToInt32(client._Buffer, 0);
+                        client._Buffer = new byte[DataSize];
+                        int Read = client._Socket.Receive(client._Buffer, 0, DataSize, SocketFlags.None);
+                        while (Read < DataSize)
                         {
-                            client._Socket.Receive(client._Buffer, 4, SocketFlags.None);
-                            int DataSize = BitConverter.ToInt32(client._Buffer, 0);
-                            client._Buffer = new byte[DataSize];
-                            int Read = client._Socket.Receive(client._Buffer, 0, DataSize, SocketFlags.None);
-                            while (Read < DataSize)
-                            {
-                                Read += client._Socket.Receive(client._Buffer, Read, DataSize - Read, SocketFlags.None);
-                            }
-                            DataRecived?.Invoke(client, EventArgs.Empty);
+                            Read += client._Socket.Receive(client._Buffer, Read, DataSize - Read, SocketFlags.None);
                         }
-                        catch
-                        {
+                        DataRecived?.Invoke(client, EventArgs.Empty);
+                    }
+                    catch
+                    {
 
-                        }
-                    //}).Start();
+                    }
                 }
                 client._Socket.BeginReceive(client._Buffer, 0, 4, SocketFlags.Peek, new AsyncCallback(ServerRecive), client);
             }
@@ -447,6 +445,29 @@ namespace KingCord
             {
                 _Socket.Send(BitConverter.GetBytes(RawData.Length));
                 _Socket.Send(RawData);
+            }
+        }
+        private void SocketNetWork_ClientDisconnected(object sender, EventArgs e)
+        {
+            try
+            {
+                Client disconnceted = (Client)sender;
+                for (int i = 0; i < Clients.Count; i++)
+                {
+                    try
+                    {
+                        if (disconnceted == Clients[i] || Clients[i] == null)
+                            Clients.Remove(Clients[i]);
+                    }
+                    catch
+                    {
+
+                    }
+                }
+            }
+            catch
+            {
+
             }
         }
     }
