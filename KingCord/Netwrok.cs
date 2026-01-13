@@ -24,8 +24,8 @@ namespace KingCord
     [Serializable]
     public class Packet
     {
-        public string UserId { get; set; } = string.Empty;
-        public string UserName { get; set; } = string.Empty;
+        public string UserId { get; set; }
+        public string UserName { get; set; }
         public object Data { get; set; }
         public PacketType Type { get; set; }
         public Packet(PacketType type, object data)
@@ -42,6 +42,7 @@ namespace KingCord
                 MemoryStream stream = new MemoryStream(RawData);
                 Packet p = (Packet)bf.Deserialize(stream);
                 UserId = p.UserId;
+                UserName = p.UserName;
                 Data = p.Data;
                 Type = p.Type;
                 try
@@ -148,6 +149,7 @@ namespace KingCord
             if (!int.TryParse(Port, out _))
                 throw new InvalidDataException("لطفا عدد وارد کنید");
             network = new SocketNetWork(Ip, int.Parse(Port));
+            this.UserName = UserName;
             network.UserName = UserName;
             network.Connected += Network_Connected;
             network.Disconnected += Network_Disconnected;
@@ -173,6 +175,7 @@ namespace KingCord
         }
         public void SendData(Packet p)
         {
+            p.UserName = UserName;
             if (p.Type == PacketType.Voice)
                 p.LightMode();
             network.SendRawData(p.ToByte());
@@ -208,8 +211,6 @@ namespace KingCord
         private void ServerHandlePacket(Client client)
         {
             Packet p = new Packet(client._Buffer);
-            p.UserId = UserId;
-            p.UserName = UserName;
             if (p.Type == PacketType.RequstId)
             {
                 for (int i = 0; i < network.Clients.Count; i++)
