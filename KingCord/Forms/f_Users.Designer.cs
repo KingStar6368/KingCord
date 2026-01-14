@@ -1,6 +1,6 @@
 ﻿namespace KingCord
 {
-    partial class Users
+    partial class f_Users
     {
         /// <summary>
         /// Required designer variable.

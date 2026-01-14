@@ -1,6 +1,6 @@
 ﻿namespace KingCord
 {
-    partial class TextInput
+    partial class f_TextInput
     {
         /// <summary>
         /// Required designer variable.

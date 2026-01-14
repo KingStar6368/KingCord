@@ -67,38 +67,41 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="f_Client.cs">
+    <Compile Include="Classes\VoiceData.cs" />
+    <Compile Include="Forms\f_Client.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="f_Client.Designer.cs">
+    <Compile Include="Forms\f_Client.Designer.cs">
       <DependentUpon>f_Client.cs</DependentUpon>
     </Compile>
-    <Compile Include="f_Host.cs">
+    <Compile Include="Forms\f_Host.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="f_Host.Designer.cs">
+    <Compile Include="Forms\f_Host.Designer.cs">
       <DependentUpon>f_Host.cs</DependentUpon>
     </Compile>
-    <Compile Include="Netwrok.cs" />
+    <Compile Include="Network\Netwrok.cs" />
+    <Compile Include="Network\Packet.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="TextInput.cs">
+    <Compile Include="Network\SocketBase.cs" />
+    <Compile Include="Forms\f_TextInput.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="TextInput.Designer.cs">
-      <DependentUpon>TextInput.cs</DependentUpon>
+    <Compile Include="Forms\f_TextInput.Designer.cs">
+      <DependentUpon>f_TextInput.cs</DependentUpon>
     </Compile>
-    <Compile Include="Users.cs">
+    <Compile Include="Forms\f_Users.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Users.Designer.cs">
-      <DependentUpon>Users.cs</DependentUpon>
+    <Compile Include="Forms\f_Users.Designer.cs">
+      <DependentUpon>f_Users.cs</DependentUpon>
     </Compile>
-    <Compile Include="Voice.cs" />
-    <EmbeddedResource Include="f_Client.resx">
+    <Compile Include="Classes\Voice.cs" />
+    <EmbeddedResource Include="Forms\f_Client.resx">
       <DependentUpon>f_Client.cs</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Include="f_Host.resx">
+    <EmbeddedResource Include="Forms\f_Host.resx">
       <DependentUpon>f_Host.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="Properties\Resources.resx">
@@ -110,11 +113,11 @@
       <AutoGen>True</AutoGen>
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
-    <EmbeddedResource Include="TextInput.resx">
-      <DependentUpon>TextInput.cs</DependentUpon>
+    <EmbeddedResource Include="Forms\f_TextInput.resx">
+      <DependentUpon>f_TextInput.cs</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Include="Users.resx">
-      <DependentUpon>Users.cs</DependentUpon>
+    <EmbeddedResource Include="Forms\f_Users.resx">
+      <DependentUpon>f_Users.cs</DependentUpon>
     </EmbeddedResource>
     <None Include="Properties\Settings.settings">
       <Generator>SettingsSingleFileGenerator</Generator>

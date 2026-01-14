@@ -10,10 +10,10 @@ using System.Windows.Forms;
 
 namespace KingCord
 {
-    public partial class TextInput : Form
+    public partial class f_TextInput : Form
     {
         public string Value {  get; set; }
-        public TextInput()
+        public f_TextInput()
         {
             InitializeComponent();
         }

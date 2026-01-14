@@ -17,7 +17,7 @@ namespace KingCord
             PacketCripto.Init();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            TextInput UserForm = new TextInput();
+            f_TextInput UserForm = new f_TextInput();
             if (MessageBox.Show("آیا سرور هستید؟", "", MessageBoxButtons.OKCancel) != DialogResult.OK)
             {
                 if (UserForm.ShowDialog() == DialogResult.OK)

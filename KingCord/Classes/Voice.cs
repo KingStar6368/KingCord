@@ -1,4 +1,5 @@
-﻿using NAudio.Wave;
+﻿using KingCord.Classes;
+using NAudio.Wave;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,23 +11,7 @@ using System.Threading.Tasks;
 
 namespace KingCord
 {
-    public class Voipe
-    {
 
-    }
-    [Serializable]
-    public class VoiceData
-    {
-        public byte[] Buffer = new byte[0];
-        public int Offset = 0;
-        public int ByteRecorded = 0;
-        public VoiceData(byte[] buffer, int offset, int size)
-        {
-            Buffer = buffer;
-            Offset = offset;
-            ByteRecorded = size;
-        }
-    }
     public class Voice
     {
         public WaveInEvent Input { get; set; }
@@ -47,6 +32,8 @@ namespace KingCord
             OutPut = new WaveOutEvent();
             Input.DataAvailable += Input_DataAvailable;
         }
+
+        #region Input
         public void StartRec()
         {
             try
@@ -58,7 +45,6 @@ namespace KingCord
 
             }
         }
-
         public void StopRec()
         {
             try
@@ -70,7 +56,38 @@ namespace KingCord
 
             }
         }
+        private static float micrphoneboost { get; set; } = 10;
+        public void InputVolume(float volume)
+        {
+            micrphoneboost = volume;
+        }
+        private void Input_DataAvailable(object sender, WaveInEventArgs e)
+        {
+            try
+            {
+                Thread.Sleep(500);
+                ApplyIIRFilter(e.Buffer, lowPassCoefficients);
+                DataAvilable?.Invoke(new VoiceData(e.Buffer, 0, e.BytesRecorded), EventArgs.Empty);
+            }
+            catch
+            {
 
+            }
+        }
+        static void ApplyIIRFilter(byte[] buffer, float[] coefficients)
+        {
+            for (int i = 2; i < buffer.Length; i += 2)
+            {
+                float sample = BitConverter.ToInt16(buffer, i) * micrphoneboost;
+                float filteredSample = coefficients[0] * sample + coefficients[1] * coefficients[2];
+                byte[] filteredBytes = BitConverter.GetBytes((short)filteredSample);
+                buffer[i] = filteredBytes[0];
+                buffer[i + 1] = filteredBytes[1];
+            }
+        }
+        #endregion
+
+        #region OutPut
         public void Play()
         {
             try
@@ -110,39 +127,10 @@ namespace KingCord
 
             }
         }
-        private void Input_DataAvailable(object sender, WaveInEventArgs e)
-        {
-            try
-            {
-                Thread.Sleep(500);
-                ApplyIIRFilter(e.Buffer, lowPassCoefficients);
-                DataAvilable?.Invoke(new VoiceData(e.Buffer, 0, e.BytesRecorded), EventArgs.Empty);
-            }
-            catch
-            {
-
-            }
-        }
-
-        static void ApplyIIRFilter(byte[] buffer, float[] coefficients)
-        {
-            for (int i = 2; i < buffer.Length; i += 2)
-            {
-                float sample = BitConverter.ToInt16(buffer, i) * micrphoneboost;
-                float filteredSample = coefficients[0] * sample + coefficients[1] * coefficients[2];
-                byte[] filteredBytes = BitConverter.GetBytes((short)filteredSample);
-                buffer[i] = filteredBytes[0];
-                buffer[i + 1] = filteredBytes[1];
-            }
-        }
         public void OutPutVolume(float volume)
         {
             OutPut.Volume = volume / 10;
         }
-        private static float micrphoneboost { get; set; } = 10;
-        public void InputVolume(float volume)
-        {
-            micrphoneboost = volume;
-        }
+        #endregion
     }
 }

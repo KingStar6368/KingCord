@@ -10,9 +10,9 @@ using System.Windows.Forms;
 
 namespace KingCord
 {
-    public partial class Users : Form
+    public partial class f_Users : Form
     {
-        public Users()
+        public f_Users()
         {
             InitializeComponent();
         }
