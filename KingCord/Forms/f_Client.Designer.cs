@@ -95,6 +95,7 @@
             // 
             // BtnConnect
             // 
+            this.BtnConnect.Anchor = System.Windows.Forms.AnchorStyles.Right;
             this.BtnConnect.Location = new System.Drawing.Point(398, 9);
             this.BtnConnect.Name = "BtnConnect";
             this.BtnConnect.Size = new System.Drawing.Size(75, 23);
@@ -105,6 +106,7 @@
             // 
             // BtnDisconnect
             // 
+            this.BtnDisconnect.Anchor = System.Windows.Forms.AnchorStyles.Right;
             this.BtnDisconnect.Enabled = false;
             this.BtnDisconnect.Location = new System.Drawing.Point(398, 38);
             this.BtnDisconnect.Name = "BtnDisconnect";
@@ -127,6 +129,8 @@
             // 
             // TboxUserMessage
             // 
+            this.TboxUserMessage.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
             this.TboxUserMessage.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(64)))), ((int)(((byte)(64)))), ((int)(((byte)(64)))));
             this.TboxUserMessage.ForeColor = System.Drawing.Color.White;
             this.TboxUserMessage.Location = new System.Drawing.Point(15, 430);
@@ -137,6 +141,7 @@
             // 
             // BtnSend
             // 
+            this.BtnSend.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
             this.BtnSend.Location = new System.Drawing.Point(395, 430);
             this.BtnSend.Name = "BtnSend";
             this.BtnSend.Size = new System.Drawing.Size(75, 23);
@@ -147,6 +152,7 @@
             // 
             // BtnFile
             // 
+            this.BtnFile.Anchor = System.Windows.Forms.AnchorStyles.Right;
             this.BtnFile.Location = new System.Drawing.Point(398, 68);
             this.BtnFile.Name = "BtnFile";
             this.BtnFile.Size = new System.Drawing.Size(75, 23);
@@ -157,6 +163,7 @@
             // 
             // BtnMic
             // 
+            this.BtnMic.Anchor = System.Windows.Forms.AnchorStyles.Right;
             this.BtnMic.BackColor = System.Drawing.Color.Red;
             this.BtnMic.Location = new System.Drawing.Point(398, 98);
             this.BtnMic.Name = "BtnMic";
@@ -168,6 +175,7 @@
             // 
             // BtnDef
             // 
+            this.BtnDef.Anchor = System.Windows.Forms.AnchorStyles.Right;
             this.BtnDef.BackColor = System.Drawing.Color.Lime;
             this.BtnDef.Location = new System.Drawing.Point(398, 127);
             this.BtnDef.Name = "BtnDef";
@@ -179,6 +187,7 @@
             // 
             // TBarVolume
             // 
+            this.TBarVolume.Anchor = System.Windows.Forms.AnchorStyles.Right;
             this.TBarVolume.Location = new System.Drawing.Point(398, 263);
             this.TBarVolume.Name = "TBarVolume";
             this.TBarVolume.Size = new System.Drawing.Size(78, 45);
@@ -188,6 +197,7 @@
             // 
             // TBarVoice
             // 
+            this.TBarVoice.Anchor = System.Windows.Forms.AnchorStyles.Right;
             this.TBarVoice.Location = new System.Drawing.Point(398, 323);
             this.TBarVoice.Maximum = 20;
             this.TBarVoice.Name = "TBarVoice";
@@ -198,6 +208,7 @@
             // 
             // BtnPlayBack
             // 
+            this.BtnPlayBack.Anchor = System.Windows.Forms.AnchorStyles.Right;
             this.BtnPlayBack.BackColor = System.Drawing.Color.Red;
             this.BtnPlayBack.Location = new System.Drawing.Point(398, 156);
             this.BtnPlayBack.Name = "BtnPlayBack";
@@ -209,6 +220,7 @@
             // 
             // label1
             // 
+            this.label1.Anchor = System.Windows.Forms.AnchorStyles.Right;
             this.label1.AutoSize = true;
             this.label1.ForeColor = System.Drawing.Color.White;
             this.label1.Location = new System.Drawing.Point(419, 243);
@@ -219,6 +231,7 @@
             // 
             // label2
             // 
+            this.label2.Anchor = System.Windows.Forms.AnchorStyles.Right;
             this.label2.AutoSize = true;
             this.label2.ForeColor = System.Drawing.Color.White;
             this.label2.Location = new System.Drawing.Point(419, 307);
@@ -263,6 +276,7 @@
             // 
             // BtnShare
             // 
+            this.BtnShare.Anchor = System.Windows.Forms.AnchorStyles.Right;
             this.BtnShare.BackColor = System.Drawing.Color.Red;
             this.BtnShare.Location = new System.Drawing.Point(398, 185);
             this.BtnShare.Name = "BtnShare";
@@ -274,6 +288,7 @@
             // 
             // BtnWebCam
             // 
+            this.BtnWebCam.Anchor = System.Windows.Forms.AnchorStyles.Right;
             this.BtnWebCam.BackColor = System.Drawing.Color.Red;
             this.BtnWebCam.Location = new System.Drawing.Point(398, 214);
             this.BtnWebCam.Name = "BtnWebCam";
