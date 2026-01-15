@@ -1,5 +1,6 @@
 ﻿using KingCord.Classes;
 using KingCord.Forms;
+using KingCord.UserControls;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -8,6 +9,7 @@ using System.Drawing;
 using System.Linq;
 using System.Net;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using static KingCord.Packet;
@@ -20,6 +22,7 @@ namespace KingCord
         private Voice voice = new Voice();
         private string UserName { get; set; }
         private List<User> LastUserList { get; set; } = new List<User>();
+
         public f_Client()
         {
             InitializeComponent();
@@ -60,6 +63,7 @@ namespace KingCord
 
         private void Network_Disconnected(object sender, EventArgs e)
         {
+            ShareScreen.Tv_Shares.Clear();
             BtnConnect.Enabled = true;
             BtnDisconnect.Enabled = false;
             MessageBox.Show("Disconnected");
@@ -80,7 +84,7 @@ namespace KingCord
                     break;
                 case PacketType.File:
                     if (InvokeRequired)
-                        Invoke(new Action(() => 
+                        Invoke(new Action(() =>
                         {
                         SelectPath:
                             FolderBrowserDialog fdg = new FolderBrowserDialog();
@@ -103,6 +107,46 @@ namespace KingCord
                         }
                     }
                     break;
+                case PacketType.ScreenShare:
+                    var existv = ShareScreen.Tv_Shares.FirstOrDefault(x => x.UserId == p.UserId);
+                    if (existv == null)
+                    {
+                        var New = new u_tv(p.UserId, p.UserName);
+                        New.SetPicBox((Bitmap)p.Data);
+                        ShareScreen.Tv_Shares.Add(New);
+                        var sizes = ShareScreen.AddNewTv(TbControlP2.Size.Width, TbControlP2.Height);
+                        if (InvokeRequired)
+                            Invoke(new Action(() =>
+                            {
+                                TbControlP2.Controls.Clear();
+                            }));
+                        else
+                            TbControlP2.Controls.Clear();
+                        foreach (var size in sizes)
+                        {
+                            size.u_Tv.Size = new Size((int)size.Width, (int)size.Height);
+                            size.u_Tv.Location = new Point((int)size.StartWidth, (int)size.StartHeight);
+                            if (InvokeRequired)
+                                Invoke(new Action(() =>
+                                {
+                                    TbControlP2.Controls.Add(size.u_Tv);
+                                }));
+                            else
+                                TbControlP2.Controls.Add(size.u_Tv);
+                        }
+                    }
+                    else
+                    {
+                        existv.SetPicBox((Bitmap)p.Data);
+                        var sizes = ShareScreen.AddNewTv(TbControlP2.Size.Width, TbControlP2.Height);
+                        for(int i =0;i < sizes.Count; i++)
+                        {
+                            TbControlP2.Controls[i].Size = new Size((int)sizes[i].Width, (int)sizes[i].Height);
+                            TbControlP2.Controls[i].Location = new Point((int)sizes[i].StartWidth, (int)sizes[i].StartHeight);
+                        }
+                    }
+                    break;
+
             }
         }
         private void Voice_DataAvilable(object sender, EventArgs e)
@@ -241,6 +285,50 @@ namespace KingCord
         private void TBarVoice_ValueChanged(object sender, EventArgs e)
         {
             voice.InputVolume(TBarVoice.Value);
+        }
+
+        private bool Share { get; set; } = false;
+        private Thread ThreadSendScreen { get; set; }
+        private void BtnShare_Click(object sender, EventArgs e)
+        {
+            if (!Share)
+            {
+                if (ThreadSendScreen == null || ThreadSendScreen.ThreadState == ThreadState.Aborted)
+                    ThreadSendScreen = new Thread(SendScreen);
+                else
+                    ThreadSendScreen.Abort();
+                Share = true;
+                BtnShare.BackColor = Color.Green;
+                ThreadSendScreen.Start();
+            }
+            else
+            {
+                if (ThreadSendScreen != null)
+                    ThreadSendScreen.Abort();
+                Share = false;
+                BtnShare.BackColor = Color.Red;
+            }
+        }
+        private void SendScreen()
+        {
+            while (Share)
+            {
+                try
+                {
+                    Bitmap img = ShareScreen.GetScreen();
+                    NetWrok.SendData(new Packet(PacketType.ScreenShare, img));
+                    Thread.Sleep(1000);
+                }
+                catch
+                {
+                    Share = false;
+                }
+            }
+        }
+
+        private void BtnWebCam_Click(object sender, EventArgs e)
+        {
+
         }
     }
 }

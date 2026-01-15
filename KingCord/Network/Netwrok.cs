@@ -60,6 +60,7 @@ namespace KingCord
         {
             if (!string.IsNullOrEmpty(TargetId))
                 p.TargetId = TargetId;
+            p.UserId = UserId;
             p.UserName = UserName;
             if (p.Type == PacketType.Voice)
                 p.LightMode();

@@ -68,6 +68,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Classes\FileData.cs" />
+    <Compile Include="Classes\ShareScreen.cs" />
     <Compile Include="Classes\User.cs" />
     <Compile Include="Classes\VoiceData.cs" />
     <Compile Include="Forms\f_Client.cs">
@@ -106,6 +107,12 @@
       <DependentUpon>f_Users.cs</DependentUpon>
     </Compile>
     <Compile Include="Classes\Voice.cs" />
+    <Compile Include="UserControls\u_tv.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UserControls\u_tv.Designer.cs">
+      <DependentUpon>u_tv.cs</DependentUpon>
+    </Compile>
     <EmbeddedResource Include="Forms\f_Client.resx">
       <DependentUpon>f_Client.cs</DependentUpon>
     </EmbeddedResource>
@@ -129,6 +136,9 @@
     </EmbeddedResource>
     <EmbeddedResource Include="Forms\f_Users.resx">
       <DependentUpon>f_Users.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="UserControls\u_tv.resx">
+      <DependentUpon>u_tv.cs</DependentUpon>
     </EmbeddedResource>
     <None Include="Properties\Settings.settings">
       <Generator>SettingsSingleFileGenerator</Generator>

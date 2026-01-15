@@ -18,6 +18,8 @@ namespace KingCord
         Message,
         Voice,
         File,
+        ScreenShare,
+        WebCam,
     }
     [Serializable]
     public class Packet

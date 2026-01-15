@@ -45,8 +45,15 @@
             this.BtnPlayBack = new System.Windows.Forms.Button();
             this.label1 = new System.Windows.Forms.Label();
             this.label2 = new System.Windows.Forms.Label();
+            this.TbControlP1 = new System.Windows.Forms.TabControl();
+            this.tabPage1 = new System.Windows.Forms.TabPage();
+            this.TbControlP2 = new System.Windows.Forms.TabPage();
+            this.BtnShare = new System.Windows.Forms.Button();
+            this.BtnWebCam = new System.Windows.Forms.Button();
             ((System.ComponentModel.ISupportInitialize)(this.TBarVolume)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.TBarVoice)).BeginInit();
+            this.TbControlP1.SuspendLayout();
+            this.tabPage1.SuspendLayout();
             this.SuspendLayout();
             // 
             // TboxIpAddress
@@ -110,10 +117,11 @@
             // TboxMessage
             // 
             this.TboxMessage.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(64)))), ((int)(((byte)(64)))), ((int)(((byte)(64)))));
+            this.TboxMessage.Dock = System.Windows.Forms.DockStyle.Fill;
             this.TboxMessage.ForeColor = System.Drawing.Color.White;
-            this.TboxMessage.Location = new System.Drawing.Point(15, 41);
+            this.TboxMessage.Location = new System.Drawing.Point(3, 3);
             this.TboxMessage.Name = "TboxMessage";
-            this.TboxMessage.Size = new System.Drawing.Size(374, 382);
+            this.TboxMessage.Size = new System.Drawing.Size(363, 353);
             this.TboxMessage.TabIndex = 3;
             this.TboxMessage.Text = "";
             // 
@@ -171,7 +179,7 @@
             // 
             // TBarVolume
             // 
-            this.TBarVolume.Location = new System.Drawing.Point(395, 202);
+            this.TBarVolume.Location = new System.Drawing.Point(398, 263);
             this.TBarVolume.Name = "TBarVolume";
             this.TBarVolume.Size = new System.Drawing.Size(78, 45);
             this.TBarVolume.TabIndex = 8;
@@ -180,7 +188,7 @@
             // 
             // TBarVoice
             // 
-            this.TBarVoice.Location = new System.Drawing.Point(398, 250);
+            this.TBarVoice.Location = new System.Drawing.Point(398, 323);
             this.TBarVoice.Maximum = 20;
             this.TBarVoice.Name = "TBarVoice";
             this.TBarVoice.Size = new System.Drawing.Size(78, 45);
@@ -203,7 +211,7 @@
             // 
             this.label1.AutoSize = true;
             this.label1.ForeColor = System.Drawing.Color.White;
-            this.label1.Location = new System.Drawing.Point(416, 182);
+            this.label1.Location = new System.Drawing.Point(419, 243);
             this.label1.Name = "label1";
             this.label1.Size = new System.Drawing.Size(42, 13);
             this.label1.TabIndex = 10;
@@ -213,11 +221,67 @@
             // 
             this.label2.AutoSize = true;
             this.label2.ForeColor = System.Drawing.Color.White;
-            this.label2.Location = new System.Drawing.Point(416, 234);
+            this.label2.Location = new System.Drawing.Point(419, 307);
             this.label2.Name = "label2";
             this.label2.Size = new System.Drawing.Size(34, 13);
             this.label2.TabIndex = 10;
             this.label2.Text = "Voice";
+            // 
+            // TbControlP1
+            // 
+            this.TbControlP1.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
+            | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.TbControlP1.Controls.Add(this.tabPage1);
+            this.TbControlP1.Controls.Add(this.TbControlP2);
+            this.TbControlP1.Location = new System.Drawing.Point(12, 38);
+            this.TbControlP1.Name = "TbControlP1";
+            this.TbControlP1.SelectedIndex = 0;
+            this.TbControlP1.Size = new System.Drawing.Size(377, 385);
+            this.TbControlP1.TabIndex = 11;
+            // 
+            // tabPage1
+            // 
+            this.tabPage1.Controls.Add(this.TboxMessage);
+            this.tabPage1.Location = new System.Drawing.Point(4, 22);
+            this.tabPage1.Name = "tabPage1";
+            this.tabPage1.Padding = new System.Windows.Forms.Padding(3);
+            this.tabPage1.Size = new System.Drawing.Size(369, 359);
+            this.tabPage1.TabIndex = 0;
+            this.tabPage1.Text = "Chat";
+            this.tabPage1.UseVisualStyleBackColor = true;
+            // 
+            // TbControlP2
+            // 
+            this.TbControlP2.Location = new System.Drawing.Point(4, 22);
+            this.TbControlP2.Name = "TbControlP2";
+            this.TbControlP2.Padding = new System.Windows.Forms.Padding(3);
+            this.TbControlP2.Size = new System.Drawing.Size(369, 359);
+            this.TbControlP2.TabIndex = 1;
+            this.TbControlP2.Text = "Stream";
+            this.TbControlP2.UseVisualStyleBackColor = true;
+            // 
+            // BtnShare
+            // 
+            this.BtnShare.BackColor = System.Drawing.Color.Red;
+            this.BtnShare.Location = new System.Drawing.Point(398, 185);
+            this.BtnShare.Name = "BtnShare";
+            this.BtnShare.Size = new System.Drawing.Size(75, 23);
+            this.BtnShare.TabIndex = 6;
+            this.BtnShare.Text = "Share";
+            this.BtnShare.UseVisualStyleBackColor = false;
+            this.BtnShare.Click += new System.EventHandler(this.BtnShare_Click);
+            // 
+            // BtnWebCam
+            // 
+            this.BtnWebCam.BackColor = System.Drawing.Color.Red;
+            this.BtnWebCam.Location = new System.Drawing.Point(398, 214);
+            this.BtnWebCam.Name = "BtnWebCam";
+            this.BtnWebCam.Size = new System.Drawing.Size(75, 23);
+            this.BtnWebCam.TabIndex = 6;
+            this.BtnWebCam.Text = "WebCam";
+            this.BtnWebCam.UseVisualStyleBackColor = false;
+            this.BtnWebCam.Click += new System.EventHandler(this.BtnWebCam_Click);
             // 
             // f_Client
             // 
@@ -225,6 +289,7 @@
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.BackColor = System.Drawing.Color.Black;
             this.ClientSize = new System.Drawing.Size(481, 463);
+            this.Controls.Add(this.TbControlP1);
             this.Controls.Add(this.label2);
             this.Controls.Add(this.label1);
             this.Controls.Add(this.BtnPlayBack);
@@ -232,10 +297,11 @@
             this.Controls.Add(this.TBarVolume);
             this.Controls.Add(this.BtnDef);
             this.Controls.Add(this.BtnMic);
+            this.Controls.Add(this.BtnWebCam);
+            this.Controls.Add(this.BtnShare);
             this.Controls.Add(this.BtnFile);
             this.Controls.Add(this.BtnSend);
             this.Controls.Add(this.TboxUserMessage);
-            this.Controls.Add(this.TboxMessage);
             this.Controls.Add(this.BtnDisconnect);
             this.Controls.Add(this.BtnConnect);
             this.Controls.Add(this.lable1);
@@ -246,6 +312,8 @@
             this.Text = "کاربر";
             ((System.ComponentModel.ISupportInitialize)(this.TBarVolume)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.TBarVoice)).EndInit();
+            this.TbControlP1.ResumeLayout(false);
+            this.tabPage1.ResumeLayout(false);
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -270,6 +338,11 @@
         private System.Windows.Forms.Button BtnPlayBack;
         private System.Windows.Forms.Label label1;
         private System.Windows.Forms.Label label2;
+        private System.Windows.Forms.TabControl TbControlP1;
+        private System.Windows.Forms.TabPage tabPage1;
+        private System.Windows.Forms.TabPage TbControlP2;
+        private System.Windows.Forms.Button BtnShare;
+        private System.Windows.Forms.Button BtnWebCam;
     }
 }
 
