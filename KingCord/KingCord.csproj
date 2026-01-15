@@ -67,6 +67,8 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Classes\FileData.cs" />
+    <Compile Include="Classes\User.cs" />
     <Compile Include="Classes\VoiceData.cs" />
     <Compile Include="Forms\f_Client.cs">
       <SubType>Form</SubType>
@@ -79,6 +81,12 @@
     </Compile>
     <Compile Include="Forms\f_Host.Designer.cs">
       <DependentUpon>f_Host.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\f_SelectUser.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\f_SelectUser.Designer.cs">
+      <DependentUpon>f_SelectUser.cs</DependentUpon>
     </Compile>
     <Compile Include="Network\Netwrok.cs" />
     <Compile Include="Network\Packet.cs" />
@@ -103,6 +111,9 @@
     </EmbeddedResource>
     <EmbeddedResource Include="Forms\f_Host.resx">
       <DependentUpon>f_Host.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\f_SelectUser.resx">
+      <DependentUpon>f_SelectUser.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="Properties\Resources.resx">
       <Generator>ResXFileCodeGenerator</Generator>

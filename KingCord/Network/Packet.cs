@@ -14,6 +14,7 @@ namespace KingCord
         None,
         RequstId,
         Meet,
+        UserList,
         Message,
         Voice,
         File,
@@ -21,6 +22,7 @@ namespace KingCord
     [Serializable]
     public class Packet
     {
+        public string TargetId { get; set; } = string.Empty;
         public string UserId { get; set; }
         public string UserName { get; set; }
         public object Data { get; set; }
@@ -38,6 +40,7 @@ namespace KingCord
                 BinaryFormatter bf = new BinaryFormatter();
                 MemoryStream stream = new MemoryStream(RawData);
                 Packet p = (Packet)bf.Deserialize(stream);
+                TargetId = p.TargetId;
                 UserId = p.UserId;
                 UserName = p.UserName;
                 Data = p.Data;

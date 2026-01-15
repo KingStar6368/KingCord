@@ -1,4 +1,6 @@
-﻿using System;
+﻿using KingCord.Classes;
+using KingCord.Forms;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -17,6 +19,7 @@ namespace KingCord
         private NetWrok NetWrok;
         private Voice voice = new Voice();
         private string UserName { get; set; }
+        private List<User> LastUserList { get; set; } = new List<User>();
         public f_Client()
         {
             InitializeComponent();
@@ -34,7 +37,7 @@ namespace KingCord
         {
             try
             {
-                NetWrok = new NetWrok(TboxIpAddress.Text, TboxPort.Text,UserName);
+                NetWrok = new NetWrok(TboxIpAddress.Text, TboxPort.Text, UserName);
                 NetWrok.Connected += Network_Connected;
                 NetWrok.Disconnected += Network_Disconnected;
                 NetWrok.DataRecived += NetWrok_DataRecived;
@@ -72,8 +75,33 @@ namespace KingCord
                 case PacketType.Message:
                     TboxMessage.Text += $"{p.UserName} : {p.Data} {Environment.NewLine}";
                     break;
+                case PacketType.UserList:
+                    LastUserList = (List<User>)p.Data;
+                    break;
                 case PacketType.File:
-
+                    if (InvokeRequired)
+                        Invoke(new Action(() => 
+                        {
+                        SelectPath:
+                            FolderBrowserDialog fdg = new FolderBrowserDialog();
+                            if (fdg.ShowDialog() == DialogResult.OK)
+                            {
+                                FileData Fdata = (FileData)p.Data;
+                                if (!Fdata.Save(fdg.SelectedPath))
+                                    goto SelectPath;
+                            }
+                        }));
+                    else
+                    {
+                    SelectPath:
+                        FolderBrowserDialog fdg = new FolderBrowserDialog();
+                        if (fdg.ShowDialog() == DialogResult.OK)
+                        {
+                            FileData Fdata = (FileData)p.Data;
+                            if (!Fdata.Save(fdg.SelectedPath))
+                                goto SelectPath;
+                        }
+                    }
                     break;
             }
         }
@@ -100,7 +128,28 @@ namespace KingCord
 
         private void BtnFile_Click(object sender, EventArgs e)
         {
+            if (NetWrok == null)
+                return;
+            if (LastUserList.Count <= 0)
+            {
+                NetWrok.SendData(new Packet(PacketType.UserList, null));
+                while (LastUserList.Count <= 0)
+                {
 
+                }
+            }
+            f_SelectUser frm = new f_SelectUser();
+            frm.SetDataList(LastUserList);
+            if (frm.ShowDialog() == DialogResult.OK)
+            {
+                //seletect user
+                FileDialog fdg = new OpenFileDialog();
+                if (fdg.ShowDialog() == DialogResult.OK)
+                {
+                    FileData fdata = new FileData(fdg.FileName);
+                    NetWrok.SendData(new Packet(PacketType.File, fdata), frm.SelectedUser.UserId);
+                }
+            }
         }
         private bool IsMicrophoneOpen { get; set; } = false;
         private void BtnMic_Click(object sender, EventArgs e)
@@ -172,7 +221,7 @@ namespace KingCord
                 if (IsMicrophoneOpen)
                     BtnMic_Click(null, null);
                 voice.Stop();
-                PlayBack = false; 
+                PlayBack = false;
                 BtnPlayBack.BackColor = Color.Red;
             }
             else
@@ -180,7 +229,7 @@ namespace KingCord
                 if (!IsMicrophoneOpen)
                     BtnMic_Click(null, null);
                 voice.Play();
-                PlayBack = true; 
+                PlayBack = true;
                 BtnPlayBack.BackColor = Color.Green;
             }
         }

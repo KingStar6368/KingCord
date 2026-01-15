@@ -10,6 +10,7 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 using NAudio.Wave;
 using System.Threading;
+using KingCord.Classes;
 namespace KingCord
 {
     public class NetWrok
@@ -55,8 +56,10 @@ namespace KingCord
         {
             network.Disconnect();
         }
-        public void SendData(Packet p)
+        public void SendData(Packet p, string TargetId = "")
         {
+            if (!string.IsNullOrEmpty(TargetId))
+                p.TargetId = TargetId;
             p.UserName = UserName;
             if (p.Type == PacketType.Voice)
                 p.LightMode();
@@ -96,20 +99,52 @@ namespace KingCord
             Packet p = new Packet(client._Buffer);
             if (p.Type == PacketType.RequstId)
             {
-                for (int i = 0; i < network.Clients.Count; i++)
-                    if (network.Clients[i] == client)
-                        network.Clients[i].UserName = p.Data.ToString();
+                network.Clients[FindClientIndexByObject(client)].UserName = p.Data.ToString();
             }
             else if (p.Type == PacketType.Meet)
             {
                 ClientConnected?.Invoke(p.Data, EventArgs.Empty);
-                for (int i = 0; i < network.Clients.Count; i++)
-                    if (network.Clients[i] == client)
-                        network.Clients[i].UserName = p.Data.ToString();
+                network.Clients[FindClientIndexByObject(client)].UserName = p.Data.ToString();
                 return;
             }
-            network.SendRawData(client._Buffer, client);
+            else if (p.Type == PacketType.UserList)
+            {
+                var clientlist = network.Clients;
+                clientlist.Add(new Client()
+                {
+                    UserId = "Server",
+                    UserName = "Server"
+                });
+                var Userlist = User.GenerateUserListByClientList(clientlist);
+                network.SendRawData(new Packet(PacketType.UserList, Userlist).ToByte());
+                return;
+            }
+            if (string.IsNullOrEmpty(p.TargetId))
+                network.SendRawData(client._Buffer, client);
+            else if(p.TargetId != "Server") //Send if PacketHave Target To Target Socket if it Not Server Direct Send to Server
+            {
+                Client TargetSocket = FindClinetById(p.TargetId);
+                if (TargetSocket != null)
+                    network.SendRawDataP2P(client._Buffer, TargetSocket._Socket);
+                return;
+            }
             DataRecived.Invoke(p, EventArgs.Empty);
+        }
+        private Client FindClinetById(string Id)
+        {
+            for (int i = 0; i < network.Clients.Count; i++)
+                if (network.Clients[i].UserId == Id)
+                {
+                    return network.Clients[i];
+                }
+            return null;
+        }
+        private int FindClientIndexByObject(Client obj)
+        {
+            for (int i = 0; i < network.Clients.Count; i++)
+                if (network.Clients[i] == obj)
+                    return i;
+            return -1;
         }
         #endregion
 

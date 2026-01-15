@@ -1,4 +1,6 @@
-﻿using System;
+﻿using KingCord.Classes;
+using KingCord.Forms;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -80,6 +82,8 @@ namespace KingCord
                     TboxMessage.Text += $"{p.UserName} : {p.Data} {Environment.NewLine}";
                     break;
                 case PacketType.File:
+                    FileData fdata = (FileData)p.Data;
+                    fdata.ServerSave();
                     break;
             }
         }
@@ -108,7 +112,28 @@ namespace KingCord
 
         private void BtnFile_Click(object sender, EventArgs e)
         {
+            if (NetWrok == null)
+                return;
+            if (NetWrok.network.Clients.Count <= 0)
+            {
+                NetWrok.SendData(new Packet(PacketType.UserList, null));
+                while (NetWrok.network.Clients.Count <= 0)
+                {
 
+                }
+            }
+            f_SelectUser frm = new f_SelectUser();
+            frm.SetDataList(User.GenerateUserListByClientList(NetWrok.network.Clients));
+            if (frm.ShowDialog() == DialogResult.OK)
+            {
+                //seletect user
+                FileDialog fdg = new OpenFileDialog();
+                if (fdg.ShowDialog() == DialogResult.OK)
+                {
+                    FileData fdata = new FileData(fdg.FileName);
+                    NetWrok.SendData(new Packet(PacketType.File, fdata), frm.SelectedUser.UserId);
+                }
+            }
         }
         private bool IsMicrophoneOpen { get; set; } = false;
         private void BtnMic_Click(object sender, EventArgs e)
