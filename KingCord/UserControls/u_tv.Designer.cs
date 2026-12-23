@@ -17,6 +17,10 @@
             {
                 components.Dispose();
             }
+            if (disposing)
+            {
+                try { DisposeImage(); } catch { }
+            }
             base.Dispose(disposing);
         }
 

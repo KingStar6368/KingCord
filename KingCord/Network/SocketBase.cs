@@ -1,10 +1,10 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Net;
 using System.Net.Sockets;
-using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace KingCord
@@ -13,236 +13,457 @@ namespace KingCord
     {
         public string UserId { get; set; }
         public string UserName { get; set; }
-        public byte[] _Buffer { get; set; } = new byte[1024];
         public Socket _Socket { get; set; }
-        public StreamWriter StreamWriter;
-    }
-    public class SocketNetWork
-    {
-        public event EventHandler Connected;
-        public event EventHandler Disconnected;
-        public event EventHandler DataRecived;
-        public event EventHandler ClientConnected;
-        public event EventHandler ClientDisconnected;
+        internal NetworkStream Stream;
 
-        public string UserName { get; set; }
+        private readonly ConcurrentQueue<byte[]> _sendQueue = new ConcurrentQueue<byte[]>();
+        private readonly SemaphoreSlim _sendSignal = new SemaphoreSlim(0);
+        private readonly SemaphoreSlim _sendSlots = new SemaphoreSlim(256, 256);
+        private readonly CancellationTokenSource _closeCts = new CancellationTokenSource();
+        private int _closed;
 
-        public List<Client> Clients { get; set; } = new List<Client>();
-        public bool IsServer = false;
-
-        private Socket _Socket;
-        private byte[] _Buffer { get; set; } = new byte[1024];
-        private string Ip { get; set; }
-        private int Port { get; set; }
-        public SocketNetWork(string ip, int port)
+        public bool IsClosed
         {
-            _Socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-            Ip = ip;
-            Port = port;
-            _Socket.SendTimeout = int.MaxValue;
-            _Socket.ReceiveTimeout = int.MaxValue;
+            get { return Volatile.Read(ref _closed) != 0; }
         }
 
-        #region ServerSide
+        internal void StartSender()
+        {
+            Task.Run(SendLoopAsync);
+        }
+
+        private async Task SendLoopAsync()
+        {
+            try
+            {
+                while (true)
+                {
+                    await _sendSignal.WaitAsync(_closeCts.Token).ConfigureAwait(false);
+                    byte[] frame;
+                    if (!_sendQueue.TryDequeue(out frame))
+                        continue;
+
+                    try
+                    {
+                        if (Stream != null)
+                        {
+                            using (var cts = CancellationTokenSource.CreateLinkedTokenSource(_closeCts.Token))
+                            {
+                                cts.CancelAfter(TimeSpan.FromSeconds(10));
+                                await Stream.WriteAsync(frame, 0, frame.Length, cts.Token).ConfigureAwait(false);
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        try { _sendSlots.Release(); } catch (SemaphoreFullException) { }
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch
+            {
+            }
+            finally
+            {
+                Close();
+            }
+        }
+
+        public async Task EnqueueAsync(byte[] frame)
+        {
+            if (frame == null || IsClosed)
+                return;
+            try
+            {
+                await _sendSlots.WaitAsync(_closeCts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (ObjectDisposedException)
+            {
+                return;
+            }
+
+            if (IsClosed)
+            {
+                try { _sendSlots.Release(); } catch (SemaphoreFullException) { }
+                return;
+            }
+
+            _sendQueue.Enqueue(frame);
+            try { _sendSignal.Release(); } catch (ObjectDisposedException) { }
+        }
+
+        public bool TryEnqueue(byte[] frame)
+        {
+            if (frame == null || IsClosed)
+                return false;
+
+            bool acquired;
+            try
+            {
+                acquired = _sendSlots.Wait(0);
+            }
+            catch (ObjectDisposedException)
+            {
+                return false;
+            }
+            if (!acquired)
+                return false;
+
+            if (IsClosed)
+            {
+                try { _sendSlots.Release(); } catch (SemaphoreFullException) { }
+                return false;
+            }
+
+            _sendQueue.Enqueue(frame);
+            try { _sendSignal.Release(); } catch (ObjectDisposedException) { }
+            return true;
+        }
+
+        public void Close()
+        {
+            if (Interlocked.Exchange(ref _closed, 1) != 0)
+                return;
+
+            try { _closeCts.Cancel(); } catch { }
+            try { if (Stream != null) Stream.Close(); } catch { }
+            try { if (_Socket != null) _Socket.Close(); } catch { }
+
+            byte[] ignored;
+            while (_sendQueue.TryDequeue(out ignored))
+            {
+                try { _sendSlots.Release(); } catch (SemaphoreFullException) { }
+            }
+        }
+    }
+
+    public class SocketNetWork
+    {
+        private const int MaxPacketSize = 16 * 1024 * 1024;
+
+        public event Action Connected;
+        public event Action Disconnected;
+        public event Func<Client, byte[], Task> PacketReceived;
+        public event Action<Client> ClientDisconnected;
+
+        public string UserName { get; set; }
+        public ConcurrentDictionary<string, Client> Clients { get; private set; } =
+            new ConcurrentDictionary<string, Client>();
+        public bool IsServer { get; private set; }
+
+        private readonly Socket _Socket;
+        private readonly string Ip;
+        private readonly int Port;
+        private Client _localClient;
+        private int _shutdown;
+        private int _disconnectedNotified;
+
+        public SocketNetWork(string ip, int port)
+        {
+            Ip = ip;
+            Port = port;
+            _Socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            _Socket.NoDelay = true;
+        }
+
+        #region Server
         public void Host()
         {
             IsServer = true;
-            ClientDisconnected += SocketNetWork_ClientDisconnected;
+            Interlocked.Exchange(ref _shutdown, 0);
             _Socket.Bind(new IPEndPoint(IPAddress.Any, Port));
             _Socket.Listen(10);
-            _Socket.BeginAccept(new AsyncCallback(HostAccept), null);
+            _ = AcceptLoopAsync();
         }
+
         public void ShutDown()
         {
-            try
-            {
-                Clients.Clear();
-                _Socket.Shutdown(SocketShutdown.Both);
-                _Socket.Close();
-            }
-            catch
-            {
-                _Socket.Close();
-            }
-        }
-        private void HostAccept(IAsyncResult ar)
-        {
-            var CSocket = _Socket.EndAccept(ar);
-            var Client = new Client()
-            {
-                _Socket = CSocket,
-                UserId = GenerateId(),
-            };
-            CSocket.ReceiveTimeout = int.MaxValue;
-            CSocket.SendTimeout = int.MaxValue;
-            Clients.Add(Client);
-            CSocket.BeginReceive(Client._Buffer, 0, 4, SocketFlags.Peek, new AsyncCallback(ServerRecive), Client);
-            SendRawDataP2P(new Packet(PacketType.RequstId, Client.UserId).ToByte(), CSocket);
-            _Socket.BeginAccept(new AsyncCallback(HostAccept), null);
-        }
-        private string GenerateId()
-        {
-        NewID:
-            string Id = Guid.NewGuid().ToString();
-            for (int i = 0; i < Clients.Count; i++)
-            {
-                if (Clients[i].UserId == Id)
-                    goto NewID;
-            }
-            return Id;
-        }
-        private void ServerRecive(IAsyncResult ar)
-        {
-            Client client = (Client)ar.AsyncState;
-            try
-            {
-                int readSize = client._Socket.EndReceive(ar);
-                if (readSize >= 4)
-                {
-                    try
-                    {
-                        client._Socket.Receive(client._Buffer, 4, SocketFlags.None);
-                        int DataSize = BitConverter.ToInt32(client._Buffer, 0);
-                        client._Buffer = new byte[DataSize];
-                        int Read = client._Socket.Receive(client._Buffer, 0, DataSize, SocketFlags.None);
-                        while (Read < DataSize)
-                        {
-                            Read += client._Socket.Receive(client._Buffer, Read, DataSize - Read, SocketFlags.None);
-                        }
-                        DataRecived?.Invoke(client, EventArgs.Empty);
-                    }
-                    catch
-                    {
+            Interlocked.Exchange(ref _shutdown, 1);
+            try { _Socket.Close(); } catch { }
 
-                    }
-                }
-                client._Buffer = new byte[1024];
-                client._Socket.BeginReceive(client._Buffer, 0, 4, SocketFlags.Peek, new AsyncCallback(ServerRecive), client);
-            }
-            catch
+            foreach (var kv in Clients)
             {
-                ClientDisconnected?.Invoke(client, EventArgs.Empty);
+                Client removed;
+                Clients.TryRemove(kv.Key, out removed);
+                try { kv.Value.Close(); } catch { }
             }
+            Clients.Clear();
         }
-        #endregion
 
-        #region ClientSide
-        public void Connect()
+        private async Task AcceptLoopAsync()
         {
-            IsServer = false;
-            _Socket.BeginConnect(Ip, Port, new AsyncCallback(SocketConnecting), null);
-        }
-        public void Disconnect()
-        {
-            try
+            while (Volatile.Read(ref _shutdown) == 0)
             {
-                _Socket.Shutdown(SocketShutdown.Both);
-                _Socket.Close();
-            }
-            catch
-            {
-                _Socket.Close();
-            }
-        }
-        private void SocketConnecting(IAsyncResult ar)
-        {
-            try
-            {
-                _Socket.EndConnect(ar);
-                Connected?.Invoke(null, EventArgs.Empty);
-                _Socket.BeginReceive(_Buffer, 0, 4, SocketFlags.Peek, new AsyncCallback(SocketRecive), null);
-                SendRawData(new Packet(PacketType.Meet, UserName).ToByte());
-            }
-            catch
-            {
-                Disconnected?.Invoke(null, EventArgs.Empty);
-            }
-        }
-        private void SocketRecive(IAsyncResult ar)
-        {
-            try
-            {
+                Socket socket;
                 try
                 {
-                    int ReadSize = _Socket.EndReceive(ar);
-                    if (ReadSize >= 4)
-                    {
-                        _Socket.Receive(_Buffer, 4, SocketFlags.None);
-                        int DataSize = BitConverter.ToInt32(_Buffer, 0);
-                        _Buffer = new byte[DataSize];
-                        int Read = _Socket.Receive(_Buffer, 0, DataSize, SocketFlags.None);
-                        while (Read < DataSize)
-                        {
-                            Read += _Socket.Receive(_Buffer, Read, DataSize - Read, SocketFlags.None);
-                        }
-                        DataRecived?.Invoke(_Buffer, EventArgs.Empty);
-                    }
+                    socket = await _Socket.AcceptAsync().ConfigureAwait(false);
                 }
                 catch
                 {
-
+                    break;
                 }
-                _Socket.BeginReceive(_Buffer, 0, 4, SocketFlags.Peek, new AsyncCallback(SocketRecive), null);
+
+                try
+                {
+                    socket.NoDelay = true;
+                    var client = new Client
+                    {
+                        UserId = GenerateId(),
+                        _Socket = socket,
+                        Stream = new NetworkStream(socket, ownsSocket: false)
+                    };
+
+                    if (!Clients.TryAdd(client.UserId, client))
+                    {
+                        client.Close();
+                        continue;
+                    }
+
+                    client.StartSender();
+                    byte[] idPacket = new Packet(PacketType.RequstId, client.UserId).ToByte();
+                    if (idPacket != null)
+                        await client.EnqueueAsync(Frame(idPacket)).ConfigureAwait(false);
+
+                    _ = ReceiveLoopAsync(client);
+                }
+                catch
+                {
+                    try { socket.Close(); } catch { }
+                }
             }
-            catch
+        }
+
+        private string GenerateId()
+        {
+            while (true)
             {
-                Disconnected?.Invoke(null, null);
+                string id = Guid.NewGuid().ToString();
+                if (!Clients.ContainsKey(id))
+                    return id;
+            }
+        }
+
+        private void OnClientDisconnected(Client client)
+        {
+            if (client == null)
+                return;
+            Client removed;
+            Clients.TryRemove(client.UserId, out removed);
+            client.Close();
+            if (Volatile.Read(ref _shutdown) == 0)
+            {
+                try { ClientDisconnected?.Invoke(client); } catch { }
             }
         }
         #endregion
 
-        public void SendRawDataP2P(byte[] RawData, Socket socket)
+        #region Client
+        public void Connect()
         {
-            socket.Send(BitConverter.GetBytes(RawData.Length));
-            socket.Send(RawData);
+            IsServer = false;
+            Interlocked.Exchange(ref _shutdown, 0);
+            Interlocked.Exchange(ref _disconnectedNotified, 0);
+            _ = ConnectAsync();
         }
-        public void SendRawData(byte[] RawData, Client expet = null)
+
+        private async Task ConnectAsync()
         {
+            try
+            {
+                await _Socket.ConnectAsync(Ip, Port).ConfigureAwait(false);
+                _Socket.NoDelay = true;
+
+                var client = new Client
+                {
+                    _Socket = _Socket,
+                    Stream = new NetworkStream(_Socket, ownsSocket: false)
+                };
+                _localClient = client;
+                client.StartSender();
+                _ = ReceiveLoopAsync(client);
+
+                try { Connected?.Invoke(); } catch { }
+
+                byte[] meet = new Packet(PacketType.Meet, UserName).ToByte();
+                if (meet != null)
+                    await client.EnqueueAsync(Frame(meet)).ConfigureAwait(false);
+            }
+            catch
+            {
+                NotifyClientDisconnected();
+            }
+        }
+
+        public void Disconnect()
+        {
+            var client = _localClient;
+            if (client != null)
+                client.Close();
+            else
+            {
+                try { _Socket.Close(); } catch { }
+                NotifyClientDisconnected();
+            }
+        }
+
+        private void NotifyClientDisconnected()
+        {
+            if (Interlocked.Exchange(ref _disconnectedNotified, 1) != 0)
+                return;
+            if (_localClient != null)
+                _localClient.Close();
+            try { Disconnected?.Invoke(); } catch { }
+        }
+        #endregion
+
+        #region Receive
+        private async Task ReceiveLoopAsync(Client client)
+        {
+            byte[] header = new byte[4];
+            try
+            {
+                while (Volatile.Read(ref _shutdown) == 0 && !client.IsClosed)
+                {
+                    if (!await ReadExactAsync(client.Stream, header, 0, 4).ConfigureAwait(false))
+                        break;
+
+                    int len = header[0] | (header[1] << 8) | (header[2] << 16) | (header[3] << 24);
+                    if (len <= 0 || len > MaxPacketSize)
+                        break;
+
+                    byte[] body = new byte[len];
+                    if (!await ReadExactAsync(client.Stream, body, 0, len).ConfigureAwait(false))
+                        break;
+
+                    var handler = PacketReceived;
+                    if (handler != null)
+                    {
+                        try
+                        {
+                            await handler(IsServer ? client : null, body).ConfigureAwait(false);
+                        }
+                        catch
+                        {
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+            finally
+            {
+                if (IsServer)
+                    OnClientDisconnected(client);
+                else
+                    NotifyClientDisconnected();
+            }
+        }
+
+        private static async Task<bool> ReadExactAsync(Stream stream, byte[] buffer, int offset, int count)
+        {
+            int read = 0;
+            while (read < count)
+            {
+                int n = await stream.ReadAsync(buffer, offset + read, count - read).ConfigureAwait(false);
+                if (n <= 0)
+                    return false;
+                read += n;
+            }
+            return true;
+        }
+        #endregion
+
+        #region Send
+        private static byte[] Frame(byte[] payload)
+        {
+            if (payload == null)
+                payload = new byte[0];
+            int len = payload.Length;
+            byte[] frame = new byte[4 + len];
+            frame[0] = (byte)len;
+            frame[1] = (byte)(len >> 8);
+            frame[2] = (byte)(len >> 16);
+            frame[3] = (byte)(len >> 24);
+            Buffer.BlockCopy(payload, 0, frame, 4, len);
+            return frame;
+        }
+
+        public Client GetClient(string userId)
+        {
+            if (string.IsNullOrEmpty(userId))
+                return null;
+            Client client;
+            Clients.TryGetValue(userId, out client);
+            return client;
+        }
+
+        public void SendToClient(Client client, byte[] payload)
+        {
+            if (client == null || payload == null)
+                return;
+            client.TryEnqueue(Frame(payload));
+        }
+
+        public Task SendToClientAsync(Client client, byte[] payload)
+        {
+            if (client == null || payload == null)
+                return Task.CompletedTask;
+            return client.EnqueueAsync(Frame(payload));
+        }
+
+        public void SendRawData(byte[] payload, Client except = null)
+        {
+            if (payload == null)
+                return;
+            byte[] frame = Frame(payload);
             if (IsServer)
             {
-                for (int i = 0; i < Clients.Count; i++)
+                foreach (var client in Clients.Values)
                 {
-                    try
-                    {
-                        if (expet == Clients[i])
-                            continue;
-                        Clients[i]._Socket.Send(BitConverter.GetBytes(RawData.Length));
-                        Clients[i]._Socket.Send(RawData);
-                    }
-                    catch
-                    {
-                        //        ClientDisconnected?.Invoke(Clients[i], EventArgs.Empty);
-                    }
+                    if (client != except)
+                        client.TryEnqueue(frame);
                 }
             }
             else
             {
-                _Socket.Send(BitConverter.GetBytes(RawData.Length));
-                _Socket.Send(RawData);
+                var client = _localClient;
+                if (client != null)
+                    client.TryEnqueue(frame);
             }
         }
-        private void SocketNetWork_ClientDisconnected(object sender, EventArgs e)
+
+        public async Task SendRawDataAsync(byte[] payload, Client except = null)
         {
-            try
+            if (payload == null)
+                return;
+            byte[] frame = Frame(payload);
+            if (IsServer)
             {
-                Client disconnceted = (Client)sender;
-                for (int i = 0; i < Clients.Count; i++)
+                var tasks = new List<Task>();
+                foreach (var client in Clients.Values)
                 {
-                    try
-                    {
-                        if (disconnceted == Clients[i] || Clients[i] == null)
-                            Clients.Remove(Clients[i]);
-                    }
-                    catch
-                    {
-
-                    }
+                    if (client != except)
+                        tasks.Add(client.EnqueueAsync(frame));
                 }
+                if (tasks.Count > 0)
+                    await Task.WhenAll(tasks).ConfigureAwait(false);
             }
-            catch
+            else
             {
-
+                var client = _localClient;
+                if (client != null)
+                    await client.EnqueueAsync(frame).ConfigureAwait(false);
             }
         }
+        #endregion
     }
 }

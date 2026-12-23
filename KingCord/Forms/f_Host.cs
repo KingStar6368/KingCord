@@ -1,37 +1,70 @@
 ﻿using KingCord.Classes;
 using KingCord.Forms;
-using KingCord.UserControls;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
 using System.Drawing;
-using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using static KingCord.Packet;
 
 namespace KingCord
 {
     public partial class f_Host : Form
     {
         private NetWrok NetWrok;
-        private Voice voice { get; set; } = new Voice();
+        private Voice voice = new Voice();
+        private readonly FileReceiveManager _fileReceiver = new FileReceiveManager();
+        private CancellationTokenSource _shareCts;
+        private volatile bool Share;
+        private bool _closing;
+        private bool _shareLoopRunning;
+
         public f_Host()
         {
             InitializeComponent();
-            CheckForIllegalCrossThreadCalls = false;
             voice.DataAvilable += Voice_DataAvilable;
+        }
+
+        private void RunOnUi(Action action)
+        {
+            if (_closing || IsDisposed)
+                return;
+            try
+            {
+                if (IsHandleCreated && InvokeRequired)
+                    BeginInvoke(action);
+                else if (IsHandleCreated)
+                    action();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+
+        private void AppendMessage(string line)
+        {
+            if (_closing || IsDisposed)
+                return;
+            if (InvokeRequired)
+            {
+                try { BeginInvoke(new Action<string>(AppendMessage), line); } catch { }
+                return;
+            }
+            if (TboxMessage.TextLength > 200000)
+                TboxMessage.Clear();
+            TboxMessage.AppendText(line + Environment.NewLine);
+            TboxMessage.SelectionStart = TboxMessage.TextLength;
+            TboxMessage.ScrollToCaret();
         }
 
         private void BtnHost_Click(object sender, EventArgs e)
         {
             try
             {
-                NetWrok = new NetWrok(TboxIpAddress.Text, TboxPort.Text,"Server",true);
-                NetWrok.Connected += Network_Disconnected;
+                NetWrok = new NetWrok(TboxIpAddress.Text, TboxPort.Text, "Server", true);
                 NetWrok.Disconnected += Network_Disconnected;
                 NetWrok.DataRecived += Network_RecivedData;
                 NetWrok.ClientConnected += NetWrok_ClientConnected;
@@ -42,7 +75,7 @@ namespace KingCord
                 BtnHost.Enabled = false;
                 BtnDisconnect.Enabled = true;
             }
-            catch(Exception ex)
+            catch (Exception ex)
             {
                 MessageBox.Show(ex.Message);
             }
@@ -50,133 +83,142 @@ namespace KingCord
 
         private void NetWrok_ClientConnected(object sender, EventArgs e)
         {
-            string User = (string)sender;
-            string message = $"{User} Connected";
-            TboxMessage.Text += $"{User} Connected {Environment.NewLine}";
-            NetWrok.SendData(new Packet(PacketType.Message, message));
+            string user = sender as string;
+            if (string.IsNullOrEmpty(user))
+                return;
+            string message = $"{user} Connected";
+            AppendMessage($"{user} Connected");
+            var nw = NetWrok;
+            if (nw != null)
+                nw.SendData(new Packet(PacketType.Message, message));
         }
 
         private void Network_ClientDisconnect(object sender, EventArgs e)
         {
-            Client client = (Client)sender;
-            if (client != null)
-            {
-                string message = $"{client.UserName} Disconnected ";
-                TboxMessage.Text += $"{client.UserName} Disconnected {Environment.NewLine}";
-                NetWrok.SendData(new Packet(PacketType.Message, message));
-            }
+            Client client = sender as Client;
+            if (client == null)
+                return;
+            string message = $"{client.UserName} Disconnected ";
+            AppendMessage($"{client.UserName} Disconnected");
+            var nw = NetWrok;
+            if (nw != null)
+                nw.SendData(new Packet(PacketType.Message, message));
         }
 
         private void Network_Disconnected(object sender, EventArgs e)
         {
-            MessageBox.Show("Disconnected");
+            RunOnUi(() => MessageBox.Show(this, "Disconnected"));
         }
 
         private void Network_RecivedData(object sender, EventArgs e)
         {
-            Packet p = (Packet)sender;
+            Packet p = sender as Packet;
+            if (p == null)
+                return;
+
             switch (p.Type)
             {
                 case PacketType.Voice:
-                    voice.AddData((byte[])p.Data);
-                    break;
+                    {
+                        byte[] data = p.Data as byte[];
+                        if (data != null)
+                            voice.AddData(data);
+                        break;
+                    }
                 case PacketType.Message:
-                    TboxMessage.Text += $"{p.UserName} : {p.Data} {Environment.NewLine}";
+                    AppendMessage($"{p.UserName} : {p.Data}");
                     break;
                 case PacketType.File:
-                    FileData fdata = (FileData)p.Data;
-                    fdata.ServerSave();
-                    break;
+                    {
+                        FileStartData start = p.Data as FileStartData;
+                        if (start != null)
+                            _fileReceiver.HandleStart(start,
+                                () => Task.FromResult(FileTransfer.GetDownloadFolder()));
+                        break;
+                    }
+                case PacketType.FileChunk:
+                    {
+                        FileChunkData chunk = p.Data as FileChunkData;
+                        if (chunk != null)
+                            _fileReceiver.HandleChunk(chunk);
+                        break;
+                    }
                 case PacketType.ScreenShare:
-                    var existv = ShareScreen.Tv_Shares.FirstOrDefault(x => x.UserId == p.UserId);
-                    if (existv == null)
                     {
-                        var New = new u_tv(p.UserId, p.UserName);
-                        New.SetPicBox((Bitmap)p.Data);
-                        ShareScreen.Tv_Shares.Add(New);
-                        var sizes = ShareScreen.AddNewTv(TbControlP2.Size.Width, TbControlP2.Height);
-                        if (InvokeRequired)
-                            Invoke(new Action(() =>
-                            {
-                                TbControlP2.Controls.Clear();
-                            }));
-                        else
-                            TbControlP2.Controls.Clear();
-                        foreach (var size in sizes)
+                        byte[] jpeg = p.Data as byte[];
+                        if (jpeg != null)
                         {
-                            size.u_Tv.Size = new Size((int)size.Width, (int)size.Height);
-                            size.u_Tv.Location = new Point((int)size.StartWidth, (int)size.StartHeight);
-                            if (InvokeRequired)
-                                Invoke(new Action(() =>
-                                {
-                                    TbControlP2.Controls.Add(size.u_Tv);
-                                }));
-                            else
-                                TbControlP2.Controls.Add(size.u_Tv);
+                            string uid = p.UserId;
+                            string uname = p.UserName;
+                            RunOnUi(() => ShareScreen.UpdateShare(uid, uname, jpeg, TbControlP2));
                         }
+                        break;
                     }
-                    else
-                    {
-                        existv.SetPicBox((Bitmap)p.Data);
-                        var sizes = ShareScreen.AddNewTv(TbControlP2.Size.Width, TbControlP2.Height);
-                        for (int i = 0; i < sizes.Count; i++)
-                        {
-                            TbControlP2.Controls[i].Size = new Size((int)sizes[i].Width, (int)sizes[i].Height);
-                            TbControlP2.Controls[i].Location = new Point((int)sizes[i].StartWidth, (int)sizes[i].StartHeight);
-                        }
-                    }
-                    break;
-
             }
         }
+
         private void Voice_DataAvilable(object sender, EventArgs e)
         {
             try
             {
-                if (PlayBack)
-                    voice.AddData(((VoiceData)sender).Buffer);
-                if (NetWrok == null)
+                var vd = sender as VoiceData;
+                if (vd == null)
                     return;
-                Packet p = new Packet(PacketType.Voice, ((VoiceData)sender).Buffer);
-                NetWrok.SendData(p);
+                if (PlayBack)
+                    voice.AddData(vd.Buffer);
+                var nw = NetWrok;
+                if (nw != null)
+                    nw.SendData(new Packet(PacketType.Voice, vd.Buffer));
             }
             catch
             {
-
             }
         }
+
         private void BtnDisconnect_Click(object sender, EventArgs e)
         {
-            NetWrok.ShutDown();
+            StopSharing();
+            try { NetWrok?.ShutDown(); } catch { }
             BtnHost.Enabled = true;
             BtnDisconnect.Enabled = false;
         }
 
-        private void BtnFile_Click(object sender, EventArgs e)
+        private async void BtnFile_Click(object sender, EventArgs e)
         {
-            if (NetWrok == null)
+            var nw = NetWrok;
+            if (nw == null)
                 return;
-            if (NetWrok.network.Clients.Count <= 0)
-            {
-                NetWrok.SendData(new Packet(PacketType.UserList, null));
-                while (NetWrok.network.Clients.Count <= 0)
-                {
 
-                }
-            }
-            f_SelectUser frm = new f_SelectUser();
-            frm.SetDataList(User.GenerateUserListByClientList(NetWrok.network.Clients));
-            if (frm.ShowDialog() == DialogResult.OK)
+            List<User> users = nw.GetUserList(false);
+            if (users.Count == 0)
             {
-                //seletect user
-                FileDialog fdg = new OpenFileDialog();
-                if (fdg.ShowDialog() == DialogResult.OK)
+                MessageBox.Show(this, "No users connected");
+                return;
+            }
+
+            using (var frm = new f_SelectUser())
+            {
+                frm.SetDataList(users);
+                if (frm.ShowDialog(this) != DialogResult.OK || frm.SelectedUser == null)
+                    return;
+
+                using (var fdg = new OpenFileDialog())
                 {
-                    FileData fdata = new FileData(fdg.FileName);
-                    NetWrok.SendData(new Packet(PacketType.File, fdata), frm.SelectedUser.UserId);
+                    if (fdg.ShowDialog(this) != DialogResult.OK)
+                        return;
+                    try
+                    {
+                        await FileTransfer.SendFileAsync(fdg.FileName, frm.SelectedUser.UserId,
+                            (packet, targetId) => nw.SendDataAsync(packet, targetId));
+                    }
+                    catch (Exception ex)
+                    {
+                        RunOnUi(() => MessageBox.Show(this, ex.Message));
+                    }
                 }
             }
         }
+
         private bool IsMicrophoneOpen { get; set; } = false;
         private void BtnMic_Click(object sender, EventArgs e)
         {
@@ -192,6 +234,7 @@ namespace KingCord
                 BtnMic.BackColor = Color.Red;
             }
         }
+
         private bool IsDefen { get; set; } = false;
         private void BtnDef_Click(object sender, EventArgs e)
         {
@@ -208,12 +251,16 @@ namespace KingCord
             }
         }
 
-        private void BtnSend_Click(object sender, EventArgs e)
+        private void SendChatMessage()
         {
+            string text = TboxUserMessage.Text;
+            var nw = NetWrok;
+            if (nw == null)
+                return;
             try
             {
-                NetWrok.SendData(new Packet(PacketType.Message, TboxUserMessage.Text));
-                TboxMessage.Text += $"You : {TboxUserMessage.Text} {Environment.NewLine}";
+                nw.SendData(new Packet(PacketType.Message, text));
+                AppendMessage($"You : {text}");
                 TboxUserMessage.Text = "";
             }
             catch
@@ -222,20 +269,17 @@ namespace KingCord
             }
         }
 
+        private void BtnSend_Click(object sender, EventArgs e)
+        {
+            SendChatMessage();
+        }
+
         private void TboxUserMessage_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.KeyCode == Keys.Enter)
             {
-                try
-                {
-                    NetWrok.SendData(new Packet(PacketType.Message, TboxUserMessage.Text));
-                    TboxMessage.Text += $"You : {TboxUserMessage.Text} {Environment.NewLine}";
-                    TboxUserMessage.Text = "";
-                }
-                catch
-                {
-                    TboxUserMessage.Text = "";
-                }
+                e.SuppressKeyPress = true;
+                SendChatMessage();
             }
         }
 
@@ -259,6 +303,7 @@ namespace KingCord
                 BtnPlayBack.BackColor = Color.Green;
             }
         }
+
         private void TBarVolume_ValueChanged(object sender, EventArgs e)
         {
             voice.OutPutVolume(TBarVolume.Value);
@@ -266,51 +311,97 @@ namespace KingCord
 
         private void TBarVoice_ValueChanged(object sender, EventArgs e)
         {
-            voice.InputVolume(TBarVoice.Value);
+            voice.InputVolume(TBarVoice.Value / 10f);
         }
 
-        private bool Share { get; set; } = false;
-        private Thread ThreadSendScreen { get; set; }
+        private void StopSharing()
+        {
+            Share = false;
+            var cts = _shareCts;
+            _shareCts = null;
+            if (cts != null)
+            {
+                try { cts.Cancel(); } catch { }
+            }
+            if (BtnShare != null)
+                BtnShare.BackColor = Color.Red;
+        }
+
         private void BtnShare_Click(object sender, EventArgs e)
         {
-            if (!Share)
+            if (!Share && !_shareLoopRunning)
             {
-                if (ThreadSendScreen == null || ThreadSendScreen.ThreadState == ThreadState.Aborted)
-                    ThreadSendScreen = new Thread(SendScreen);
-                else
-                    ThreadSendScreen.Abort();
                 Share = true;
+                _shareLoopRunning = true;
+                _shareCts = new CancellationTokenSource();
                 BtnShare.BackColor = Color.Green;
-                ThreadSendScreen.Start();
+                var ct = _shareCts.Token;
+                Task.Run(() => SendScreenLoopAsync(ct));
             }
             else
             {
-                if (ThreadSendScreen != null)
-                    ThreadSendScreen.Abort();
-                Share = false;
-                BtnShare.BackColor = Color.Red;
+                StopSharing();
             }
         }
-        private void SendScreen()
+
+        private async Task SendScreenLoopAsync(CancellationToken ct)
         {
-            while (Share)
+            try
             {
-                try
+                while (!ct.IsCancellationRequested && Share)
                 {
-                    Bitmap img = ShareScreen.GetScreen();
-                    NetWrok.SendData(new Packet(PacketType.ScreenShare, img));
-                    Thread.Sleep(1000);
+                    try
+                    {
+                        var nw = NetWrok;
+                        if (nw == null)
+                            break;
+                        byte[] jpeg = ShareScreen.GetScreenJpeg(50);
+                        nw.SendData(new Packet(PacketType.ScreenShare, jpeg));
+                    }
+                    catch
+                    {
+                        break;
+                    }
+
+                    try
+                    {
+                        await Task.Delay(500, ct).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        break;
+                    }
                 }
-                catch
+            }
+            finally
+            {
+                _shareLoopRunning = false;
+                Share = false;
+                RunOnUi(() =>
                 {
-                    Share = false;
-                }
+                    if (BtnShare != null)
+                        BtnShare.BackColor = Color.Red;
+                });
             }
         }
 
         private void BtnWebCam_Click(object sender, EventArgs e)
         {
+        }
 
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            _closing = true;
+            base.OnFormClosing(e);
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            try { StopSharing(); } catch { }
+            try { _fileReceiver.Dispose(); } catch { }
+            try { voice.Dispose(); } catch { }
+            try { NetWrok?.ShutDown(); } catch { }
+            base.OnFormClosed(e);
         }
     }
 }
