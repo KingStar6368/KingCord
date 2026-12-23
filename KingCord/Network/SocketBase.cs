@@ -116,6 +116,7 @@ namespace KingCord
 
                     }
                 }
+                client._Buffer = new byte[1024];
                 client._Socket.BeginReceive(client._Buffer, 0, 4, SocketFlags.Peek, new AsyncCallback(ServerRecive), client);
             }
             catch
