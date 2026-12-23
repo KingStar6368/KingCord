@@ -27,6 +27,7 @@ namespace KingCord
             InitializeComponent();
             voice.DataAvilable += Voice_DataAvilable;
             this.UserName = "User";
+            InitTheme();
         }
 
         public f_Client(string UserName)
@@ -34,6 +35,32 @@ namespace KingCord
             InitializeComponent();
             voice.DataAvilable += Voice_DataAvilable;
             this.UserName = string.IsNullOrEmpty(UserName) ? "User" : UserName;
+            InitTheme();
+        }
+
+        private void InitTheme()
+        {
+            Theme.SetOnOff(BtnDef, true);
+            BtnDef.Text = "Audio On";
+            Theme.SetOnOff(BtnMic, false);
+            Theme.SetOnOff(BtnPlayBack, false);
+            Theme.SetOnOff(BtnShare, false);
+            TBarVoice_ValueChanged(TBarVoice, EventArgs.Empty);
+            TBarVolme_ValueChanged(TBarVolume, EventArgs.Empty);
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Theme.ApplyDarkTitleBar(this);
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            Theme.ApplyDarkScrollbars(TboxMessage);
+            Theme.ApplyDarkScrollbars(TboxUserMessage);
+            ActiveControl = TboxPort;
         }
 
         private void RunOnUi(Action action)
@@ -104,18 +131,23 @@ namespace KingCord
             RunOnUi(() =>
             {
                 if (IsDisposed) return;
-                StopSharing();
-                ShareScreen.Tv_Shares.Clear();
-                while (TbControlP2.Controls.Count > 0)
-                {
-                    Control ctrl = TbControlP2.Controls[0];
-                    TbControlP2.Controls.RemoveAt(0);
-                    ctrl.Dispose();
-                }
+                ClearShares();
                 BtnConnect.Enabled = true;
                 BtnDisconnect.Enabled = false;
                 MessageBox.Show(this, "Disconnected");
             });
+        }
+
+        private void ClearShares()
+        {
+            StopSharing();
+            ShareScreen.Tv_Shares.Clear();
+            while (TbControlP2.Controls.Count > 0)
+            {
+                Control ctrl = TbControlP2.Controls[0];
+                TbControlP2.Controls.RemoveAt(0);
+                ctrl.Dispose();
+            }
         }
 
         private void NetWrok_DataRecived(object sender, EventArgs e)
@@ -295,13 +327,13 @@ namespace KingCord
             if (IsMicrophoneOpen)
             {
                 voice.StartRec();
-                BtnMic.BackColor = Color.Green;
             }
             else
             {
                 voice.StopRec();
-                BtnMic.BackColor = Color.Red;
             }
+            Theme.SetOnOff(BtnMic, IsMicrophoneOpen);
+            BtnMic.Text = IsMicrophoneOpen ? "Microphone · On" : "Microphone";
         }
 
         private bool IsDefen { get; set; } = false;
@@ -311,12 +343,14 @@ namespace KingCord
             if (IsDefen)
             {
                 voice.Stop();
-                BtnDef.BackColor = Color.Red;
+                Theme.SetDanger(BtnDef, true);
+                BtnDef.Text = "Deafened";
             }
             else
             {
                 voice.Play();
-                BtnDef.BackColor = Color.Green;
+                Theme.SetOnOff(BtnDef, true);
+                BtnDef.Text = "Audio On";
             }
         }
 
@@ -361,7 +395,8 @@ namespace KingCord
                     BtnMic_Click(null, null);
                 voice.Stop();
                 PlayBack = false;
-                BtnPlayBack.BackColor = Color.Red;
+                Theme.SetOnOff(BtnPlayBack, false);
+                BtnPlayBack.Text = "Playback";
             }
             else
             {
@@ -369,18 +404,21 @@ namespace KingCord
                     BtnMic_Click(null, null);
                 voice.Play();
                 PlayBack = true;
-                BtnPlayBack.BackColor = Color.Green;
+                Theme.SetOnOff(BtnPlayBack, true);
+                BtnPlayBack.Text = "Playback · Live";
             }
         }
 
         private void TBarVolme_ValueChanged(object sender, EventArgs e)
         {
             voice.OutPutVolume(TBarVolume.Value);
+            LblPlaybackVolume.Text = "Playback Volume · " + (TBarVolume.Value * 10) + "%";
         }
 
         private void TBarVoice_ValueChanged(object sender, EventArgs e)
         {
             voice.InputVolume(TBarVoice.Value / 10f);
+            LblMicVolume.Text = "Microphone Gain · " + (TBarVoice.Value / 10f).ToString("0.0") + "x";
         }
 
         private void StopSharing()
@@ -393,7 +431,10 @@ namespace KingCord
                 try { cts.Cancel(); } catch { }
             }
             if (BtnShare != null)
-                BtnShare.BackColor = Color.Red;
+            {
+                Theme.SetOnOff(BtnShare, false);
+                BtnShare.Text = "Share Screen";
+            }
         }
 
         private void BtnShare_Click(object sender, EventArgs e)
@@ -403,7 +444,8 @@ namespace KingCord
                 Share = true;
                 _shareLoopRunning = true;
                 _shareCts = new CancellationTokenSource();
-                BtnShare.BackColor = Color.Green;
+                Theme.SetOnOff(BtnShare, true);
+                BtnShare.Text = "Stop Sharing";
                 var ct = _shareCts.Token;
                 Task.Run(() => SendScreenLoopAsync(ct));
             }
@@ -449,7 +491,10 @@ namespace KingCord
                 RunOnUi(() =>
                 {
                     if (BtnShare != null)
-                        BtnShare.BackColor = Color.Red;
+                    {
+                        Theme.SetOnOff(BtnShare, false);
+                        BtnShare.Text = "Share Screen";
+                    }
                 });
             }
         }
@@ -467,6 +512,7 @@ namespace KingCord
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             try { StopSharing(); } catch { }
+            try { ShareScreen.Tv_Shares.Clear(); } catch { }
             var tcs = Interlocked.Exchange(ref _userListTcs, null);
             if (tcs != null)
                 tcs.TrySetCanceled();

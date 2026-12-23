@@ -16,5 +16,17 @@ namespace KingCord
         {
             InitializeComponent();
         }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Theme.ApplyDarkTitleBar(this);
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            Theme.ApplyDarkScrollbars(checkedListBox1);
+        }
     }
 }

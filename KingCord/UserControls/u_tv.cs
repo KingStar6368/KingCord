@@ -13,8 +13,8 @@ namespace KingCord.UserControls
         {
             InitializeComponent();
             this.UserId = UserId;
-            this.UserName = UserName;
-            LblUserName.Text = UserName;
+            this.UserName = string.IsNullOrEmpty(UserName) ? "User" : UserName;
+            LblUserName.Text = this.UserName;
         }
 
         public void SetSize(int Width, int Height)

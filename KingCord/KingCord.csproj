@@ -94,6 +94,7 @@
     <Compile Include="Network\Netwrok.cs" />
     <Compile Include="Network\Packet.cs" />
     <Compile Include="Program.cs" />
+    <Compile Include="Theme.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Network\SocketBase.cs" />
     <Compile Include="Forms\f_TextInput.cs">
